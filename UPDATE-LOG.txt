@@ -1,0 +1,184 @@
+Pinned update log
+Newest first. Same entries as UPDATE_LOG in pinned/app.js.
+
+soy-v86 | 2026-11-30 | Your rooms in 3D
+- Your rooms are now a 3D solar system: drag to turn and tilt, scroll or pinch to zoom, right-drag or use two fingers to move
+- Tap a planet to fly to it; Unfocus takes you back to the full map
+- Planets grow with the people inside, and every room shows how many that is
+- In rooms you're in, recent activity also makes the planet bigger and adds night lights (needs the planet_rooms database function)
+- New rooms form from dust, and deleted rooms break apart in slow motion
+- If 3D can't run on your device, you get the 2D map
+
+soy-v85 | 2026-11-01 | Dock and moods visible on phones
+- The church bar (faces, Who, Chat) stays at the bottom of the screen on phones
+- The roster sheet sits above the bar instead of covering it
+- Moods show as an emoji above each person in the scene
+
+soy-v84 | 2026-11-01 | Waves, moods and candles
+- Wave to someone in the church; they feel a buzz and see a wave (once every 30 seconds per person)
+- Pick a mood in the church roster so others can see how you are
+- Light a candle in the church; others see it glow beside you
+- Settings → Delete my account (needs the delete-account function deployed)
+
+soy-v83 | 2026-10-30 | Home brings you back
+- Home button returns to a readable size, centred on your newest notes, even after zooming far out
+
+soy-v82 | 2026-10-30 | Discord link is live
+- Settings → About now has a Join the Pinned Discord link
+
+soy-v81 | 2026-10-30 | Zoom anywhere, away status, Discord link
+- Zoom out and in with no fixed limit on phone and desktop
+- Church pauses the board while you sit there; leaving catches up
+- People show as Away after five minutes with no touch
+- Settings → About has a Join the Discord link once the invite is added
+- iPhone users get a one-time tip about Add to Home Screen
+
+soy-v80 | 2026-10-30 | Drawings stay on the board
+- Lines no longer vanish when the board refreshes; deletes still arrive live
+
+soy-v79 | 2026-10-23 | One church for everyone
+- The church is one shared room for all users again, whichever room you joined from
+
+soy-v78 | 2026-10-23 | Phone: roster and chat as a sheet
+- On phones the roster and chat slide up from the bottom and slide back down; tap the handle, swipe down, or press the button again
+
+soy-v77 | 2026-10-23 | Roster and chat on the left
+- Roster and chat panels sit on the left so the aisle and floor stay visible
+
+soy-v76 | 2026-10-23 | Church: who is here, and chat
+- A dock under the church shows who is online, with a green dot for each person
+- Tap "Who is here" for the roster: name, where they are sitting, and a green Online dot
+- Tap "Chat" for a church chat with the member count and unread badge; Escape closes it
+- People only see others in the same room; chat is shared only while you are in the church
+- Censing deacon now walks in front of the lectern, with the censer sound timed to each swing
+- Aisle is a solid red carpet with a woven texture
+
+soy-v70 | 2026-10-23 | Church: enclosed, calmer, with a censing deacon
+- Stone walls, a dark vault and shadowed floor, so the church feels closed in
+- Lectern moved to the centre of the nave
+- A deacon walks slowly down the aisle and back, swinging a censer with rising incense
+- The censer chain clinks as it swings (plays with the music)
+- Music: three original pieces, each with a solo melody over the choir, and slower chord changes
+
+soy-v69 | 2026-10-23 | Church: more detailed
+- Gold apse with the Theotokos in prayer, painted vault with angels, and chandeliers
+- Three-tier iconostasis with icon rows and arched royal doors, plus candle stands
+- Marble columns, frescoed side walls and stained-glass windows
+- Depth: the walls and the nave move slightly as you move your pointer or finger
+- Original artwork, inspired by Orthodox church interiors. No photos are used
+
+soy-v68 | 2026-10-23 | Church fills the desktop screen
+- The church uses the full width on desktop instead of a narrow strip
+
+soy-v67 | 2026-10-23 | Church: larger, Bible at the top, choir music
+- Church fills more of the screen
+- Bible button at the top centre, and in the church toolbar
+- Choir music: soft, slow hymn chords that fade in and out. Three tracks (Vespers, Liturgy, Dawn), with a volume slider
+- Music starts when you enter and stops when you leave. The 🔊 mute also silences it
+- Music is generated in the browser, not recorded
+
+soy-v66 | 2026-10-23 | Undo and redo in the top bar, dark by default
+- Undo and redo sit in the top bar on every board
+- New devices start with the dark theme (Dark minimal). Pick Cozy cork in Settings to go back
+
+soy-v65 | 2026-10-23 | Simpler board
+- One 🎉 button opens the fun tools above it, instead of a strip across the board
+- Right-hand side keeps only the + button
+- Find, home, drawing, live location, Church and Games live in More
+- Undo and redo show only while drawing
+- Dark, frosted controls on every board
+
+soy-v64 | 2026-10-23 | Church
+- Church button in the board sidebar (right-hand side). Rooms you make or join are the way in
+- A shared Orthodox church: everyone in it can see each other, sitting in pews or standing at the back
+- Door sounds when you enter and leave, and quiet ones when others do. The 🔊 button mutes them
+- Back to my room returns you to the board you came from
+- Bible at the lectern: search by reference or word, browse books and chapters, change text size
+- Translations: English (King James, American Standard, World English, Darby, Young's Literal) and Russian Synodal (64 of 66 books)
+
+soy-v59 | 2026-10-22 | Parry Brawl: items and fists
+- Items fall every 18 to 28 seconds: swords in three sizes, bombs and gloves
+- Throw (middle click or V) picks items up, and throws them when you hold one
+- Hold Down and throw to drop an item at your feet
+- Dropped and thrown items burn up 4 seconds later unless picked up
+- Fighters start with fists and show their own detail
+
+soy-v58 | 2026-10-22 | Parry Brawl: controls and roster
+- Fighter select: ten fighters, each with their own look, weapon, taunts and quirk
+- Two control schemes in Settings > Controls: Keyboard & Mouse, or Keyboard A
+- Dodge (Left Shift or Z), four taunts (1 2 3 4) with speech bubbles, hold Tab or B to show names
+- Pause with Esc or Enter; Q quits to the menu
+
+soy-v57 | 2026-10-22 | Parry Brawl fixes
+- Menu buttons shrink long labels so Multiplayer (coming soon) fits
+- Menu background is darker so the fighters no longer show through
+
+soy-v56 | 2026-10-22 | Parry Brawl menu
+- Main menu: Play, Multiplayer (coming soon), Settings, How to play
+- Settings: music, sound effects, narrator and sound on or off, saved on this device
+- How to play lists the moves and buttons
+- Esc returns to the menu during a match
+
+soy-v55 | 2026-10-22 | Parry Brawl upgrade
+- More detailed fighters with a topknot, headband, scarf, hakama and sword
+- Generated Japanese-style techno music
+- Spoken narrator welcome on the title screen (press N to replay)
+- Mouse controls: left click slashes, right click heavy, aim above for an upward smash
+
+soy-v54 | 2026-10-22 | Parry Brawl
+- New game: Parry Brawl, a platform fighter against the CPU with parries
+- Parry the CPU's attacks to stun it and get a punish window
+
+soy-v53 | 2026-10-22 | Callout shapes
+- Speech bubble, oval speech bubble and thought bubble on the board shapes gallery
+
+soy-v52 | 2026-10-22 | Shapes and brush size
+- Shapes gallery on the board: line, arrow, rectangle, rounded rectangle, oval, triangle, right triangle, diamond, pentagon, hexagon, star and heart
+- Drag out a shape; it saves like a pen line, so undo and erase work
+- Brush size is now a slider on the board (1 to 24)
+
+soy-v51 | 2026-10-22 | Moderation and the Pinned name
+- Moderators (set in the database) can review reported feedback, hide or restore posts, and dismiss reports
+- Hidden posts show a notice instead of their text, and are left out of exports
+- One report per person per post
+- App renamed to Pinned in the setup guide and notifications
+
+soy-v50 | 2026-10-22 | Feedback cycle, replies and email change
+- Feedback cycle in Messages: one shared space for everyone across all rooms, with threads and replies
+- Post feedback as yourself or anonymously. Anonymous hides your name from other users
+- Reply to chat messages, with the original quoted
+- Report a post, or delete your own
+- Export feedback as a CSV from the Feedback cycle screen
+- Change your sign-in email from Account
+
+soy-v63 | 2026-10-23 | Fun tools
+- Fun tools on the board: party popper, explosion and emoji burst. Pick one, then tap the board. Everyone in the room sees it
+- Celebrations: a party popper when you join a room, a sparkle with a happy chord when a room is locked, and an explosion on the map when a room is deleted
+- Sound is on by default. The 🔊 button turns it off
+
+soy-v60 | 2026-10-23 | Every room is on the map
+- Your first screen is the room map, even before you have a room
+- The app admin can delete any room from the map or from inside it
+- The room owner can hide a room from the map. People inside still see it
+- Anyone in a room can take admin from room settings. Admin moves to whoever presses it
+- Joining with a code now allows up to 10 people, the same as the map
+- Rooms you are not in are shown too. Tap an open room to join it straight away
+- Locked rooms show a lock and can't be joined
+- The room count shows on each room you can look at
+
+soy-v49 | 2026-10-22 | Rooms get names, photos and locks
+- Rename your room and add a room photo. Both show on the room list and at the top of the board, and update live
+- Lock a room to stop new people joining with the code. Existing members are never locked out
+- Room cards show the lock and the room code
+
+soy-v48 | 2026-10-22 | Scores tab
+- Scores tab in Games: each game's best run per person, with a podium for the top three
+- Game scores are saved to the board and update every 15 seconds
+- Quick Draw now reports its score too
+
+soy-v47 | 2026-10-22 | Games are back
+- Games button in the bottom bar, with 11 single-player games
+- Bottom bar is centred; the + button moved into the right-hand tools column
+
+soy-v46 | 2026-10-21 | Fresh start
+- A clean start: no games

@@ -1146,6 +1146,51 @@ html.no-deco .room-system, html.no-deco #starCanvas { display: none !important; 
 @keyframes ringIn { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
 @media (prefers-reduced-motion: reduce) { .room.arrive, .orbit-ring.arrive { animation: none; } }
 
+/* 3D room map (planets.js). Room buttons become name labels over the canvas. */
+#planetCanvas { display: none; }
+.menu-screen.planets-3d { overflow: hidden; }
+.menu-screen.planets-3d #planetCanvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.menu-screen.planets-3d #starCanvas, .menu-screen.planets-3d .orb, .planets-3d .orbit-sun, .planets-3d .orbit-ring { display: none; }
+.planets-3d .menu-top, .planets-3d .menu-hint, .planets-3d .hidden-tray { z-index: 2; pointer-events: none; }
+.planets-3d .menu-top button, .planets-3d .hidden-tray button { pointer-events: auto; }
+.menu-screen.planets-3d .room-grid.orbit-map { position: fixed; inset: 0; z-index: 1; height: auto; min-height: 0; margin: 0; pointer-events: none; }
+.planets-3d .orbit-map .room { left: 0; top: 0; width: max-content; max-width: 150px; margin: 0; padding: 4px 12px; gap: 0; border-radius: 18px;
+  pointer-events: auto; animation: none; transition: opacity .2s ease; background: rgba(7, 7, 13, .55); }
+.planets-3d .room .room-system { display: none; }
+.planets-3d .room:has(.has-photo) .room-system { display: block; width: 26px; height: 26px; margin: 0; scale: 1; }
+.planets-3d .room .has-photo { width: 26px; height: 26px; margin: -13px 0 0 -13px; animation: none; }
+.planets-3d .room .has-photo::after, .planets-3d .room .room-orbit, .planets-3d .room .room-lock { display: none; }
+.planets-3d .room .room-name { margin: 0; font-size: 13px; font-weight: 600; color: #eef0f7; opacity: 1; }
+.planets-3d .room .room-code { display: none; }
+.room-count { font-size: 11px; font-weight: 600; color: #c9cfe0; white-space: nowrap; }
+.orbit-map .room-count { text-shadow: 0 1px 3px rgba(0, 0, 0, .75); }
+.menu-screen:not(.planets-3d) .room.outside .room-count { display: none; }   /* the 2D label already says it */
+.planets-3d .room.outside { opacity: .8; }
+.planets-3d .hidden-tray { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 56px); padding-bottom: 0; }
+.menu-screen.planets-3d { --surface-ink: #eef0f7; --surface: #14141f; --line: #2a2a3a; --muted: #9aa1b5; --accent: #f6d77a; background: #07070d !important; }
+.planets-3d .menu-top { padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 4px; }
+.planets-3d .menu-top h1 { font-size: 18px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
+.planets-3d .chip-btn { font-size: 13px; font-weight: 500; padding: 8px 12px; background: #1d1d2c; white-space: nowrap; }
+.planets-3d #menuNew, .planet-card .btn.primary { background: #f6d77a; border-color: #f6d77a; color: #1a1405; font-weight: 600; }
+.planets-3d #menuHint { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);
+  margin: 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 18px; background: rgba(20, 20, 31, .7); font-size: 12px; text-align: center; }
+.planet-slow { position: fixed; z-index: 2; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 128px); transform: translateX(-50%); color: #f6d77a; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+.planet-slow[hidden] { display: none; }
+.planet-badge { display: inline-block; margin-bottom: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; }
+.planet-card .btn { padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.planet-card .btn.danger { color: #ff7a8a; border: 1px solid #5a2a33; background: #22141a; }
+.planet-card #planetCode:empty { display: none; }
+.planet-card { position: fixed; z-index: 3; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); width: min(320px, calc(100vw - 32px));
+  padding: 16px; border-radius: 16px; color: var(--surface-ink); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
+@media (max-width: 560px) {
+  #planetUnfocus { position: fixed; z-index: 3; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 62px); }
+  .planets-3d:has(.planet-card:not([hidden])) #menuHint { display: none; }
+}
+.planet-card[hidden], #planetUnfocus[hidden] { display: none; }
+.planet-card h2 { margin: 0 36px 4px 0; font-size: 18px; overflow-wrap: anywhere; }
+.planet-card p { margin: 0 0 12px; font-size: 13px; }
+.planet-close { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+
 /* Rooms you are not in yet (room map) */
 .room.outside { opacity: .62; }
 .room.outside .room-planet { filter: saturate(.45); }

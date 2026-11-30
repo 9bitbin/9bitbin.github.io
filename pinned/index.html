@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=85.6">
+  <link rel="stylesheet" href="styles.css?v=86">
 </head>
 <body>
   <!-- Login: email magic link -->
@@ -91,20 +91,34 @@
   <!-- Board -->
   <section id="menu" class="screen menu-screen" hidden aria-label="Your rooms">
     <canvas id="starCanvas" aria-hidden="true"></canvas>
+    <canvas id="planetCanvas" aria-hidden="true"></canvas>
     <span class="orb o1" aria-hidden="true"></span><span class="orb o2" aria-hidden="true"></span><span class="orb o3" aria-hidden="true"></span>
     <header class="menu-top">
-      <h1>Rooms</h1>
+      <h1>Your rooms</h1>
       <div class="menu-actions">
+        <button class="chip-btn" id="planetUnfocus" hidden>Unfocus</button>
         <button class="chip-btn" id="menuMusic" aria-pressed="true" aria-label="Ambient music on or off">🎵</button>
         <button class="chip-btn" id="menuEdit" aria-pressed="false">Edit</button>
-        <button class="chip-btn" id="menuNew" aria-label="Create or join a room">+ Room</button>
+        <button class="chip-btn" id="menuNew" aria-label="Create or join a room">+ New room</button>
       </div>
     </header>
+    <div class="planet-slow" id="planetSlow" hidden>Slow motion</div>
     <p class="menu-hint" id="menuHint">Tap a room to jump straight in.</p>
     <div class="room-grid" id="roomGrid"></div>
     <div class="hidden-tray" id="hiddenTray" hidden>
       <p class="menu-hint">Hidden on this device</p>
       <div class="hidden-list" id="hiddenList"></div>
+    </div>
+    <div class="planet-card" id="planetCard" role="region" aria-label="Selected room" hidden>
+      <button class="planet-close" id="planetClose" aria-label="Close">×</button>
+      <span class="planet-badge" id="planetBadge"></span>
+      <h2 id="planetName">Room</h2>
+      <p class="muted" id="planetMeta"></p>
+      <p class="muted" id="planetCode"></p>
+      <div class="sheet-actions">
+        <button class="btn primary" id="planetOpen">Open room</button>
+        <button class="btn danger" id="planetDelete" hidden>Delete room</button>
+      </div>
     </div>
   </section>
     <div class="sheet-backdrop" id="roomPeekBackdrop" hidden></div>
@@ -763,7 +777,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <!-- bump ?v= on every update so the page never mixes old and new files -->
-  <script type="module" src="app.js?v=85.6"></script>
+  <script type="module" src="app.js?v=86"></script>
   <!-- theme builder lives at the top level so it stacks above Settings -->
     <div class="sheet-backdrop" id="themeBuilderBackdrop" hidden></div>
     <section class="sheet tall tb" id="themeBuilder" hidden aria-label="Theme builder">
