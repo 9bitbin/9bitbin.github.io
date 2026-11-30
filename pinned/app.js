@@ -1,7 +1,7 @@
 import { haversine, bearing, compassOf, fmtDist, fmtAcc, buildMapModel } from "./map.js";
 // Pinned: shared sticky-note board for two
 import { CONFIG } from "./config.js";
-import { openChurch } from "./church.js?v=87";   // bump with index.html's ?v=
+import { openChurch } from "./church.js?v=87.1";   // bump with index.html's ?v=
 
 // ---------------------------------------------------------------- constants
 const BOARD_W = 420;                 // virtual board width (same on every phone)
@@ -1297,7 +1297,7 @@ function renderFeelSwitches() {
 // ---- Update log and credits (Settings, About) ----
 // RULE: every release adds one entry at the TOP of UPDATE_LOG. Its `v` must match APP_VERSION and the sw.js CACHE name.
 const UPDATE_LOG = [
-  { v: "soy-v87", date: "2026-11-30", title: "Lost signal sign-in", items: ["The sign-in pages now start in near darkness, with a faint signal", "A planet appears and the signal gets stronger as you sign in", "New people: the color you pick becomes the planet's glow and the signal", "Reduce Motion and the calm setting keep the scene still; turning off decorations hides it", "Sign-in pages scroll properly on short screens and sideways phones"] },
+  { v: "soy-v87", date: "2026-11-30", title: "Lost signal sign-in", items: ["The sign-in pages now start in near darkness, with a faint signal", "A planet appears and the signal gets stronger as you sign in", "New people: the color you pick becomes the planet's glow and the signal", "Reduce Motion and the calm setting keep the scene still; turning off decorations hides it", "Sign-in pages scroll properly on short screens and sideways phones", "On wide screens, the sign-in panel stays close to the planet"] },
   { v: "soy-v86", date: "2026-11-30", title: "Your rooms in 3D", items: ["Your rooms are now a 3D solar system: drag to turn and tilt, scroll or pinch to zoom, right-drag or use two fingers to move", "Tap a planet to fly to it; Unfocus takes you back to the full map", "Planets grow with the people inside, and every room shows how many that is", "In rooms you're in, recent activity also makes the planet bigger and adds night lights (needs the planet_rooms database function)", "New rooms form from dust, and deleted rooms break apart in slow motion", "If 3D can't run on your device, you get the 2D map"] },
   { v: "soy-v85", date: "2026-11-01", title: "Dock and moods visible on phones", items: ["The church bar (faces, Who, Chat) stays at the bottom of the screen on phones", "The roster sheet sits above the bar instead of covering it", "Moods show as an emoji above each person in the scene"] },
   { v: "soy-v84", date: "2026-11-01", title: "Waves, moods and candles", items: ["Wave to someone in the church; they feel a buzz and see a wave (once every 30 seconds per person)", "Pick a mood in the church roster so others can see how you are", "Light a candle in the church; others see it glow beside you", "Settings → Delete my account (needs the delete-account function deployed)"] },
@@ -1644,7 +1644,7 @@ async function loadPlanets() {
   if (planetsTried) return;
   planetsTried = true;
   try {
-    const { createPlanetView } = await import("./planets.js?v=87");
+    const { createPlanetView } = await import("./planets.js?v=87.1");
     setPlanets(createPlanetView({
       canvas: freshPlanetCanvas(),
       isVisible: () => !!planets3d && !$("#menu").hidden,

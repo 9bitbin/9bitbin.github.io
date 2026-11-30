@@ -7,6 +7,7 @@ soy-v87 | 2026-11-30 | Lost signal sign-in
 - New people: the color you pick becomes the planet's glow and the signal
 - Reduce Motion and the calm setting keep the scene still; turning off decorations hides it
 - Sign-in pages scroll properly on short screens and sideways phones
+- On wide screens, the sign-in panel stays close to the planet
 
 soy-v86 | 2026-11-30 | Your rooms in 3D
 - Your rooms are now a 3D solar system: drag to turn and tilt, scroll or pinch to zoom, right-drag or use two fingers to move
