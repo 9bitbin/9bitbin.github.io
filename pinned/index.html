@@ -15,15 +15,18 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=86">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;800&family=Michroma&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=87">
 </head>
 <body>
   <!-- Login: email magic link -->
-  <section id="login" class="screen" hidden>
+  <section id="login" class="screen lost-signal" hidden>
+    <div class="ls-stage" aria-hidden="true"><div class="ls-planet ls-you"><i class="ls-dark"></i></div></div>
     <div class="card intro">
+      <div class="ls-meter" aria-hidden="true"><svg class="ls-wave" viewBox="0 0 300 40" preserveAspectRatio="none" focusable="false"><g class="ls-amp"><path vector-effect="non-scaling-stroke" d="M0 20L0 20.0L5 27.2L10 26.4L15 21.9L20 22.0L25 25.0L30 23.1L35 16.3L40 11.6L45 12.2L50 14.6L55 16.7L60 19.7L65 23.8L70 26.9L75 28.0L80 26.9L85 23.8L90 19.7L95 16.7L100 14.6L105 12.2L110 11.6L115 16.3L120 23.1L125 25.0L130 22.0L135 21.9L140 26.4L145 27.2L150 20.0L155 13.2L160 14.9L165 20.4L170 20.6L175 16.8L180 16.9L185 21.3L190 23.7L195 22.0L200 20.0L205 20.0L210 20.3L215 19.8L220 19.3L225 19.2L230 19.3L235 19.8L240 20.3L245 20.0L250 20.0L255 22.0L260 23.7L265 21.3L270 16.9L275 16.8L280 20.6L285 20.4L290 14.9L295 13.2L300 20.0L305 27.2L310 26.4L315 21.9L320 22.0L325 25.0L330 23.1L335 16.3L340 11.6L345 12.2L350 14.6L355 16.7L360 19.7L365 23.8L370 26.9L375 28.0L380 26.9L385 23.8L390 19.7L395 16.7L400 14.6L405 12.2L410 11.6L415 16.3L420 23.1L425 25.0L430 22.0L435 21.9L440 26.4L445 27.2L450 20.0L455 13.2L460 14.9L465 20.4L470 20.6L475 16.8L480 16.9L485 21.3L490 23.7L495 22.0L500 20.0L505 20.0L510 20.3L515 19.8L520 19.3L525 19.2L530 19.3L535 19.8L540 20.3L545 20.0L550 20.0L555 22.0L560 23.7L565 21.3L570 16.9L575 16.8L580 20.6L585 20.4L590 14.9L595 13.2L600 20.0"/></g></svg><span><b style="--n:0"></b><b style="--n:1"></b><b style="--n:2"></b><b style="--n:3"></b><b style="--n:4"></b></span></div>
       <div class="logo" aria-hidden="true"><span>📌</span></div>
       <h1>Pinned</h1>
+      <p class="ls-note">We can almost hear you.</p>
       <div id="loginForm">
         <p class="muted">Sign in with your email. No password, just a link.</p>
         <label class="field">
@@ -33,30 +36,36 @@
         <button class="btn primary" id="sendLink">Email me a sign-in link</button>
       </div>
       <div id="loginWait" hidden>
-        <p class="wait-title">Check your email ✉️</p>
+        <p class="wait-title">Check your email</p>
         <p class="muted">We sent a link to <b id="waitEmail"></b>. Tap it, then come back to this app. You'll be signed in here automatically.</p>
         <div class="waiting"><span></span><span></span><span></span></div>
         <button class="btn" id="resendLink">Send it again</button>
         <button class="btn plain" id="changeEmail">Use a different email</button>
       </div>
-      <p class="error" id="loginError" hidden></p>
+      <p class="error" id="loginError" role="alert" hidden></p>
     </div>
   </section>
 
   <!-- Shown in the browser tab the email link opens -->
-  <section id="linked" class="screen" hidden>
+  <section id="linked" class="screen lost-signal" hidden>
+    <div class="ls-stage" aria-hidden="true"><div class="ls-planet ls-you"><i class="ls-dark"></i></div></div>
     <div class="card intro">
+      <div class="ls-meter" aria-hidden="true"><svg class="ls-wave" viewBox="0 0 300 40" preserveAspectRatio="none" focusable="false"><g class="ls-amp"><path vector-effect="non-scaling-stroke" d="M0 20L0 20.0L5 27.2L10 26.4L15 21.9L20 22.0L25 25.0L30 23.1L35 16.3L40 11.6L45 12.2L50 14.6L55 16.7L60 19.7L65 23.8L70 26.9L75 28.0L80 26.9L85 23.8L90 19.7L95 16.7L100 14.6L105 12.2L110 11.6L115 16.3L120 23.1L125 25.0L130 22.0L135 21.9L140 26.4L145 27.2L150 20.0L155 13.2L160 14.9L165 20.4L170 20.6L175 16.8L180 16.9L185 21.3L190 23.7L195 22.0L200 20.0L205 20.0L210 20.3L215 19.8L220 19.3L225 19.2L230 19.3L235 19.8L240 20.3L245 20.0L250 20.0L255 22.0L260 23.7L265 21.3L270 16.9L275 16.8L280 20.6L285 20.4L290 14.9L295 13.2L300 20.0L305 27.2L310 26.4L315 21.9L320 22.0L325 25.0L330 23.1L335 16.3L340 11.6L345 12.2L350 14.6L355 16.7L360 19.7L365 23.8L370 26.9L375 28.0L380 26.9L385 23.8L390 19.7L395 16.7L400 14.6L405 12.2L410 11.6L415 16.3L420 23.1L425 25.0L430 22.0L435 21.9L440 26.4L445 27.2L450 20.0L455 13.2L460 14.9L465 20.4L470 20.6L475 16.8L480 16.9L485 21.3L490 23.7L495 22.0L500 20.0L505 20.0L510 20.3L515 19.8L520 19.3L525 19.2L530 19.3L535 19.8L540 20.3L545 20.0L550 20.0L555 22.0L560 23.7L565 21.3L570 16.9L575 16.8L580 20.6L585 20.4L590 14.9L595 13.2L600 20.0"/></g></svg><span><b style="--n:0"></b><b style="--n:1"></b><b style="--n:2"></b><b style="--n:3"></b><b style="--n:4"></b></span></div>
       <div class="logo" aria-hidden="true"><span>✅</span></div>
       <h1>You're signed in</h1>
+      <p class="ls-note">Signal found.</p>
       <p class="muted">Go back to the Pinned app. It'll finish signing in by itself in a few seconds. You can close this tab.</p>
     </div>
   </section>
 
   <!-- Welcome: name + color -->
-  <section id="welcome" class="screen" hidden>
+  <section id="welcome" class="screen lost-signal" hidden>
+    <div class="ls-stage" aria-hidden="true"><div class="ls-planet ls-you"><i class="ls-dark"></i></div></div>
     <div class="card intro">
+      <div class="ls-meter" aria-hidden="true"><svg class="ls-wave" viewBox="0 0 300 40" preserveAspectRatio="none" focusable="false"><g class="ls-amp"><path vector-effect="non-scaling-stroke" d="M0 20L0 20.0L5 27.2L10 26.4L15 21.9L20 22.0L25 25.0L30 23.1L35 16.3L40 11.6L45 12.2L50 14.6L55 16.7L60 19.7L65 23.8L70 26.9L75 28.0L80 26.9L85 23.8L90 19.7L95 16.7L100 14.6L105 12.2L110 11.6L115 16.3L120 23.1L125 25.0L130 22.0L135 21.9L140 26.4L145 27.2L150 20.0L155 13.2L160 14.9L165 20.4L170 20.6L175 16.8L180 16.9L185 21.3L190 23.7L195 22.0L200 20.0L205 20.0L210 20.3L215 19.8L220 19.3L225 19.2L230 19.3L235 19.8L240 20.3L245 20.0L250 20.0L255 22.0L260 23.7L265 21.3L270 16.9L275 16.8L280 20.6L285 20.4L290 14.9L295 13.2L300 20.0L305 27.2L310 26.4L315 21.9L320 22.0L325 25.0L330 23.1L335 16.3L340 11.6L345 12.2L350 14.6L355 16.7L360 19.7L365 23.8L370 26.9L375 28.0L380 26.9L385 23.8L390 19.7L395 16.7L400 14.6L405 12.2L410 11.6L415 16.3L420 23.1L425 25.0L430 22.0L435 21.9L440 26.4L445 27.2L450 20.0L455 13.2L460 14.9L465 20.4L470 20.6L475 16.8L480 16.9L485 21.3L490 23.7L495 22.0L500 20.0L505 20.0L510 20.3L515 19.8L520 19.3L525 19.2L530 19.3L535 19.8L540 20.3L545 20.0L550 20.0L555 22.0L560 23.7L565 21.3L570 16.9L575 16.8L580 20.6L585 20.4L590 14.9L595 13.2L600 20.0"/></g></svg><span><b style="--n:0"></b><b style="--n:1"></b><b style="--n:2"></b><b style="--n:3"></b><b style="--n:4"></b></span></div>
       <div class="logo" aria-hidden="true"><span>📌</span></div>
       <h1>Pinned</h1>
+      <p class="ls-note">Who's out there?</p>
       <p class="muted">A little board just for the two of you.</p>
       <label class="field">
         <span>What should your notes say they're from?</span>
@@ -67,7 +76,7 @@
         <div class="swatches" id="profileSwatches"></div>
       </div>
       <button class="btn primary" id="welcomeGo">Continue</button>
-      <p class="error" id="welcomeError" hidden></p>
+      <p class="error" id="welcomeError" role="alert" hidden></p>
     </div>
   </section>
 
@@ -777,7 +786,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <!-- bump ?v= on every update so the page never mixes old and new files -->
-  <script type="module" src="app.js?v=86"></script>
+  <script type="module" src="app.js?v=87"></script>
   <!-- theme builder lives at the top level so it stacks above Settings -->
     <div class="sheet-backdrop" id="themeBuilderBackdrop" hidden></div>
     <section class="sheet tall tb" id="themeBuilder" hidden aria-label="Theme builder">
