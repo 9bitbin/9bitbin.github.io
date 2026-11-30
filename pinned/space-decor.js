@@ -1,5 +1,5 @@
 // Little things that orbit on the 3D room map: satellites, comets and an asteroid belt.
-import * as THREE from "../../games/shared/vendor/three.module.js";
+import * as THREE from "./games/shared/vendor/three.module.js";
 import { SUN_GM, makeOrbit, orbitFromCentre, orbitPosition, orbitLine } from "./orbits.js";
 
 const TAU = Math.PI * 2;
@@ -316,5 +316,5 @@ export function createSpaceDecor(scene, glowTex) {
     moveComets(step, time, zoomed, camera);
     moveAsteroids(step, zoomed, camera);
   }
-  return { update, groups, sats, comets, big, belts, everyRock, faces, dustAt, showFaces(on) { faces.visible = on; }, showPaths(on) { for (const c of comets) c.path.visible = on; } };
+  return { update, showFaces(on) { faces.visible = on; }, showPaths(on) { for (const c of comets) c.path.visible = on; } };
 }

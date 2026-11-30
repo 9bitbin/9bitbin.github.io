@@ -850,7 +850,6 @@ body.selecting .fab, body.selecting .dock, body.selecting .boardtools { display:
 .menu-top, .room-grid, .hidden-tray, .menu-hint, .menu-foot { position: relative; }
 .menu-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top) + 18px) 18px 4px; }
 .menu-top h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.6px; }
-.menu-actions { display: flex; gap: 8px; }
 .chip-btn { font: inherit; font-weight: 700; font-size: 14px; color: var(--surface-ink); padding: 7px 14px; border-radius: 999px; cursor: pointer;
   background: var(--surface); border: 1px solid var(--line); }
 .chip-btn[aria-pressed="true"] { border-color: var(--accent); }
@@ -1169,7 +1168,7 @@ html.no-deco .room-system, html.no-deco #starCanvas { display: none !important; 
 .planets-3d .menu-top { padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 4px; }
 .planets-3d .menu-top h1 { font-size: 18px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
 .planets-3d .chip-btn { font-size: 13px; font-weight: 500; padding: 8px 12px; background: #1d1d2c; white-space: nowrap; }
-.planets-3d #menuNew, .planet-card .btn.primary { background: #f6d77a; border-color: #f6d77a; color: #1a1405; font-weight: 600; }
+.planet-card .btn.primary { background: #f6d77a; border-color: #f6d77a; color: #1a1405; font-weight: 600; }
 .planets-3d #menuHint { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);
   margin: 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 18px; background: rgba(20, 20, 31, .7); font-size: 12px; text-align: center; }
 .planet-slow { position: fixed; z-index: 2; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 128px); transform: translateX(-50%); color: #f6d77a; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
@@ -1181,10 +1180,9 @@ html.no-deco .room-system, html.no-deco #starCanvas { display: none !important; 
 .planet-card { position: fixed; z-index: 3; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); width: min(320px, calc(100vw - 32px));
   padding: 16px; border-radius: 16px; color: var(--surface-ink); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
 @media (max-width: 560px) {
-  #planetUnfocus { position: fixed; z-index: 3; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 62px); }
   .planets-3d:has(.planet-card:not([hidden])) #menuHint { display: none; }
 }
-.planet-card[hidden], #planetUnfocus[hidden] { display: none; }
+.planet-card[hidden] { display: none; }
 .planet-card h2 { margin: 0 36px 4px 0; font-size: 18px; overflow-wrap: anywhere; }
 .planet-card p { margin: 0 0 12px; font-size: 13px; }
 .planet-close { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 22px; cursor: pointer; }
@@ -1192,16 +1190,40 @@ html.no-deco .room-system, html.no-deco #starCanvas { display: none !important; 
 /* New room: its name stays hidden until the planet has formed */
 .planets-3d .orbit-map .room { transition: opacity .7s ease; }
 .planets-3d .orbit-map .room.forming { opacity: 0; pointer-events: none; }
-.menu-actions .chip-btn:disabled { opacity: .6; cursor: default; }
-.menu-actions .short { display: none; }
-@media (max-width: 560px) {
-  .menu-actions .long { display: none; }
-  .menu-actions .short { display: inline; }
-  .menu-top { gap: 6px; }
-  .menu-top h1, .planets-3d .menu-top h1 { font-size: 16px; white-space: nowrap; }
-  .menu-actions { gap: 5px; }
-  .menu-actions .chip-btn, .planets-3d .menu-actions .chip-btn { padding: 8px 9px; font-size: 13px; white-space: nowrap; }
-}
+
+/* The map menu (top right): every map button in one place. Actions close it; switches leave it open */
+#mapMenuBtn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: #1d1d2c; color: #eef0f7; cursor: pointer; }
+#mapMenuBtn:disabled { opacity: .5; cursor: default; }
+#mapMenuBtn svg { width: 22px; height: 22px; }
+#mapMenuBtn path { transition: transform .2s ease, opacity .2s ease; }
+#mapMenuBtn .l1 { transform-origin: 12px 6px; }
+#mapMenuBtn .l3 { transform-origin: 12px 18px; }
+#mapMenuBtn[aria-expanded="true"] .l1 { transform: translateY(6px) rotate(45deg); }
+#mapMenuBtn[aria-expanded="true"] .l2 { opacity: 0; }
+#mapMenuBtn[aria-expanded="true"] .l3 { transform: translateY(-6px) rotate(-45deg); }
+.menu-screen.editing #mapMenuBtn { border-color: #f6d77a; color: #f6d77a; }
+.planets-3d.editing .orbit-map .room { padding-right: 30px; }   /* keeps the × off the room's name */
+.map-menu { position: fixed; z-index: 4; right: calc(env(safe-area-inset-right, 0px) + 16px); top: calc(env(safe-area-inset-top, 0px) + 68px); width: min(264px, calc(100vw - 32px));
+  max-height: calc(100vh - 84px); max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 84px); overflow-y: auto; overscroll-behavior: contain; padding: 8px;
+  border: 1px solid rgba(160, 190, 255, .28); border-radius: 18px; color: #eef0f7; background: rgba(16, 20, 42, .78);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); box-shadow: 0 18px 44px rgba(0, 0, 0, .5); animation: mapMenuIn .16s ease-out; }
+.map-menu[hidden], .menu-screen:not(.planets-3d) .map-menu .only-3d { display: none; }
+.map-menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 11px; background: none; color: inherit; font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.map-menu #menuNew { margin-bottom: 4px; background: #f6d77a; color: #1a1405; }
+.map-menu button:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) { .map-menu button:not(:disabled, #menuNew):hover { background: rgba(160, 190, 255, .12); } }
+:is(.map-menu button, #mapMenuBtn):focus-visible { outline: 2px solid #8fb8ff; outline-offset: -2px; }
+.map-menu .mi { flex: none; width: 24px; font-size: 17px; text-align: center; }
+.map-menu .mt { flex: 1; }
+.map-menu hr { height: 1px; margin: 6px 10px; border: 0; background: rgba(160, 190, 255, .2); }
+.map-menu .sw { flex: none; position: relative; width: 38px; height: 22px; border-radius: 11px; background: #414a6b; transition: background .15s ease; }
+.map-menu .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s ease; }
+.map-menu [aria-checked="true"] .sw { background: #f6d77a; }
+.map-menu [aria-checked="true"] .sw::after { transform: translateX(16px); background: #1a1405; }
+@keyframes mapMenuIn { from { opacity: 0; transform: translateY(-6px); } }
+@media (forced-colors: active) { .map-menu .sw { border: 1px solid; } .map-menu .sw::after { background: ButtonText; } .map-menu [aria-checked="true"] .sw { background: Highlight; } }
+html.calm :is(.map-menu, .map-menu .sw, #mapMenuBtn path), html.calm .map-menu .sw::after { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .map-menu, .map-menu .sw, .map-menu .sw::after, #mapMenuBtn path { animation: none; transition: none; } }
 
 /* Join room: a see-through panel over the map. joinFizzle() in app.js draws the sparkles on #joinFizz */
 .join-panel { position: fixed; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 32px)); padding: 24px 22px 20px;

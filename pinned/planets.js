@@ -2,6 +2,8 @@
 // Room names are the existing HTML room buttons, positioned over the canvas (so they stay sharp and keyboard-usable).
 import * as THREE from "./games/shared/vendor/three.module.js";
 import { createDeepSky } from "./deep-sky.js";
+import { createSpaceDecor } from "./space-decor.js";
+import { ringOrbit, orbitPosition, orbitBand, meanAt } from "./orbits.js";
 
 const SUN_R = 1.6, FOV = 55;
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -139,6 +141,7 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
   // sky (follows the camera, so zooming out never leaves it)
   const sky = new THREE.Group(); scene.add(sky);
   const { updateGalaxies, updateShooters } = createDeepSky(sky);
+  const decor = createSpaceDecor(scene, glowTex);
 
   // sun
   const time = { value: 0 };
@@ -157,7 +160,7 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
   const planets = new Map();   // room id -> planet
   const gone = new Set();      // exploded; ignore them if an old list is drawn again
   const effects = [];
-  let outer = 8, zoomed = 1;
+  let outer = 8, zoomed = 1, edge = ringOrbit(0, 3, false);   // edge: the last planet's orbit
   const portrait = () => innerWidth < innerHeight;
   const homePitch = () => (portrait() ? 0.85 : Math.atan2(9, 26));
 
@@ -187,7 +190,7 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
       body.add(ring, lock);
     }
     scene.add(root);
-    return { r, root, body, globe, own, size, key: lookKey(r), dist: 0, angle: 0, speed: 0, orbit: null };
+    return { r, root, body, globe, own, size, key: lookKey(r), M: 0, orb: null, off: new THREE.Vector3(), orbit: null };
   }
   const lookKey = (r) => [r.color, r.locked, r.member, r.members, r.activity].join("|");
   function destroy(p) {
@@ -198,31 +201,31 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
   function layout(list) {
     let i = 0, ring = 0;
     const gap = portrait() ? 2.4 : 3;
-    outer = 6;
+    outer = 6; edge = ringOrbit(0, gap, portrait());
     while (i < list.length) {
       const room = list.length <= 10 ? 1 : 3 + 2 * ring, count = Math.min(room, list.length - i);
-      outer = 6 + ring * gap;
+      outer = 6 + ring * gap; edge = ringOrbit(ring, gap, portrait());
       for (let k = 0; k < count; k++, i++) {
         const p = planets.get(list[i].id);
-        const slot = `${ring}/${k}/${count}`;
+        const slot = `${ring}/${k}/${count}/${gap}`;
         if (p.slot !== slot) {
-          const fresh = !p.slot; p.slot = slot;
-          if (fresh) p.dist = outer;
-          if (fresh || room > 1) p.angle = ring * 2.39996 + (k / count) * Math.PI * 2;   // a planet alone on its orbit keeps its place
+          const was = p.slot ? p.root.position.clone() : null; p.slot = slot; p.orb = edge;
+          // a planet alone on its orbit keeps its direction from the sun
+          p.M = !was || room > 1 ? ring * 2.39996 + (k / count) * Math.PI * 2 : meanAt(edge, Math.atan2(was.z, was.x));
+          if (was) p.off.copy(was).sub(orbitPosition(p.orb, p.M, new THREE.Vector3()));   // glides over to its new path
           if (p.orbit) { scene.remove(p.orbit); p.orbit.geometry.dispose(); p.orbit.material.dispose(); p.orbit = null; }
           if (k === 0) {
-            p.orbit = new THREE.Mesh(new THREE.RingGeometry(outer - 0.02, outer + 0.02, 128), new THREE.MeshBasicMaterial({ color: 0x3a3a52, side: THREE.DoubleSide, transparent: true, opacity: 0.6, depthWrite: false }));
-            p.orbit.rotation.x = Math.PI / 2; scene.add(p.orbit);
+            p.orbit = new THREE.Mesh(orbitBand(edge), new THREE.MeshBasicMaterial({ color: 0x3a3a52, side: THREE.DoubleSide, transparent: true, opacity: 0.6, depthWrite: false }));
+            scene.add(p.orbit);
           }
         }
-        p.toDist = outer; p.speed = 3 / Math.pow(outer, 1.2);
-        if (isStill()) p.dist = outer;
+        if (isStill()) p.off.set(0, 0, 0);
         place(p);
       }
       ring++;
     }
   }
-  const place = (p) => p.root.position.set(Math.cos(p.angle) * p.dist, 0, Math.sin(p.angle) * p.dist);
+  const place = (p) => orbitPosition(p.orb, p.M, p.root.position).add(p.off);
 
   function setRooms(rooms, arriving = new Set()) {
     const list = rooms.filter((r) => !gone.has(r.id)), keep = new Set(list.map((r) => r.id)), before = outer;
@@ -231,7 +234,7 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
       const old = planets.get(r.id);
       if (old && old.key === lookKey(r)) { old.r = r; continue; }
       const p = build(r);
-      if (old) { p.angle = old.angle; p.dist = old.dist; p.slot = old.slot; p.orbit = old.orbit; old.orbit = null; destroy(old); }
+      if (old) { p.M = old.M; p.orb = old.orb; p.off = old.off; p.root.position.copy(old.root.position); p.slot = old.slot; p.orbit = old.orbit; old.orbit = null; destroy(old); }
       planets.set(r.id, p);
     }
     layout(list);
@@ -312,7 +315,7 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
   const stopGlide = () => { spin.yaw = spin.pitch = spin.x = spin.y = 0; };   // drags glide to a stop
   let fly = null, focused = null, following = false, panned = false;
   const followAt = new THREE.Vector3(), axis = new THREE.Vector3();
-  const homeDist = () => Math.max(27.5, outer * 1.72, (outer + 2.2) / (Math.tan((FOV * Math.PI) / 360) * camera.aspect));
+  const homeDist = () => Math.max(27.5, edge.deep * 1.72, (edge.wide + 2.2) / (Math.tan((FOV * Math.PI) / 360) * camera.aspect));
   const maxDist = () => Math.max(70, homeDist() * 1.5);
   const tell = () => onFocus(!!focused || panned);   // shows the Unfocus button
   function startFly(to, done, level = false) {   // level: also turn back to the starting angle. `to` returns where to look and how far away, so moving planets are tracked
@@ -412,7 +415,7 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
       }
       flGeo.attributes.position.needsUpdate = true;
       updateGalaxies(dt);
-      for (const p of planets.values()) { p.angle += dt * p.speed; p.dist += (p.toDist - p.dist) * Math.min(1, dt * 2); place(p); p.globe.rotation.y += dt * 0.5; }
+      for (const p of planets.values()) { p.M += dt * p.orb.n; p.off.multiplyScalar(Math.exp(-2 * dt)); place(p); p.globe.rotation.y += dt * 0.5; }
       updateShooters(dt);
     }
     corona.scale.setScalar(2.4 * (1 + 0.03 * Math.sin(time.value * 2.3) + 0.02 * Math.sin(time.value * 4.7)));
@@ -441,6 +444,7 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
     // from far away, planets are drawn up to 1.8x bigger so they stay visible (true size up close)
     zoomed = clamp(view.dist / 27.5, 1, 1.8);
     for (const p of planets.values()) p.root.scale.setScalar(zoomed);
+    decor.update(dt, { planets, edge, zoomed, camera, still: isStill() });
     renderer.render(scene, camera);
     labels();
   }
@@ -460,5 +464,6 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
   resize(); home(true);
   return {
     setRooms, start, focus, home, release, explode,
+    showPaths: decor.showPaths, showFaces: decor.showFaces,
   };
 }

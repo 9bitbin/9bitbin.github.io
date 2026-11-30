@@ -1,6 +1,6 @@
 // Real orbits for the 3D room map. Every path is an ellipse with the sun at one focus (Kepler's first law).
 // Things move faster when they're closer to it (second law), and bigger orbits take longer (third law).
-import * as THREE from "../../games/shared/vendor/three.module.js";
+import * as THREE from "./games/shared/vendor/three.module.js";
 
 const TAU = Math.PI * 2;
 export const SUN_GM = 26.5;   // the sun's pull, shared by everything that circles it. The first planet takes about 18 seconds
