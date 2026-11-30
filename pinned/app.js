@@ -1,7 +1,7 @@
 import { haversine, bearing, compassOf, fmtDist, fmtAcc, buildMapModel } from "./map.js";
 // Pinned: shared sticky-note board for two
 import { CONFIG } from "./config.js";
-import { openChurch } from "./church.js?v=85.6";   // bump with index.html's ?v=
+import { openChurch } from "./church.js?v=86";   // bump with index.html's ?v=
 
 // ---------------------------------------------------------------- constants
 const BOARD_W = 420;                 // virtual board width (same on every phone)
@@ -61,7 +61,7 @@ const QUESTIONS = [
 
 const $ = (s) => document.querySelector(s);
 // ---- Batch A: small platform helpers ----
-const APP_VERSION = "soy-v85";
+const APP_VERSION = "soy-v86";
 
 const prefersReducedMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
@@ -247,6 +247,7 @@ function createSupabaseApi() {
     async setRoomListed(boardId, listed) { must(await sb.rpc("set_room_listed", { p_board: boardId, p_listed: listed })); },
     async takeRoomAdmin(boardId) { must(await sb.rpc("take_room_admin", { p_board: boardId })); },
     async listRooms() { return must(await sb.rpc("list_rooms")) || []; },
+    async planetRooms() { return must(await sb.rpc("planet_rooms")) || []; },
     async joinRoomById(boardId) { return must(await sb.rpc("join_room_by_id", { p_board: boardId })); },
     async uploadRoomPhoto(boardId, blob) {
       const path = `${boardId}/room-${Date.now()}.jpg`;
@@ -529,6 +530,13 @@ function createDemoApi() {
     },
     async renameRoom(boardId, name) { const d = db(); const b = d.boards[boardId]; if (!b) throw new Error("No room"); b.name = (name || "").trim().slice(0, 40) || null; save(d); emit({ type: "board", row: b }); },
     async setRoomPhoto(boardId, path) { const d = db(); const b = d.boards[boardId]; if (!b) throw new Error("No room"); b.photo_path = path || null; save(d); emit({ type: "board", row: b }); },
+    async planetRooms() {
+      const d = db(), now = Date.now(), from = now - 7 * 864e5;   // private messages (to_id) never count, same as planet-rooms.sql
+      return d.members.filter((m) => m.user_id === meId() && d.boards[m.board_id]).map(({ board_id: id }) => ({
+        id, member_count: d.members.filter((m) => m.board_id === id).length,
+        activity_7d: ["messages", "replies", "notes", "strokes"].reduce((n, t) => n + d[t].filter((x) => x.board_id === id && !x.to_id && Date.parse(x.created_at) >= from && !(x.show_at && Date.parse(x.show_at) > now)).length, 0),
+      }));
+    },
     async listRooms() { const d = db(); return Object.values(d.boards).filter((b) => b.listed !== false || d.members.some((m) => m.board_id === b.id && m.user_id === meId())).map((b) => ({ id: b.id, name: b.name || null, photo_path: b.photo_path || null, locked: !!b.locked, member_count: d.members.filter((m) => m.board_id === b.id).length, is_member: d.members.some((m) => m.board_id === b.id && m.user_id === meId()) })); },
     async joinRoomById(boardId) {
       const d = db(); const b = d.boards[boardId]; if (!b) throw new Error("No room");
@@ -1289,6 +1297,7 @@ function renderFeelSwitches() {
 // ---- Update log and credits (Settings, About) ----
 // RULE: every release adds one entry at the TOP of UPDATE_LOG. Its `v` must match APP_VERSION and the sw.js CACHE name.
 const UPDATE_LOG = [
+  { v: "soy-v86", date: "2026-11-30", title: "Your rooms in 3D", items: ["Your rooms are now a 3D solar system: drag to turn and tilt, scroll or pinch to zoom, right-drag or use two fingers to move", "Tap a planet to fly to it; Unfocus takes you back to the full map", "Planets grow with the people inside, and every room shows how many that is", "In rooms you're in, recent activity also makes the planet bigger and adds night lights (needs the planet_rooms database function)", "New rooms form from dust, and deleted rooms break apart in slow motion", "If 3D can't run on your device, you get the 2D map"] },
   { v: "soy-v85", date: "2026-11-01", title: "Dock and moods visible on phones", items: ["The church bar (faces, Who, Chat) stays at the bottom of the screen on phones", "The roster sheet sits above the bar instead of covering it", "Moods show as an emoji above each person in the scene"] },
   { v: "soy-v84", date: "2026-11-01", title: "Waves, moods and candles", items: ["Wave to someone in the church; they feel a buzz and see a wave (once every 30 seconds per person)", "Pick a mood in the church roster so others can see how you are", "Light a candle in the church; others see it glow beside you", "Settings → Delete my account (needs the delete-account function deployed)"] },
   { v: "soy-v83", date: "2026-10-30", title: "Home brings you back", items: ["Home button returns to a readable size, centred on your newest notes, even after zooming far out"] },
@@ -1340,6 +1349,7 @@ const CREDITS = [
   ["Backend", "Supabase (database, login, storage, realtime)"],
   ["Hosting", "GitHub Pages"],
   ["Supabase JS client", "@supabase/supabase-js, MIT licence"],
+  ["Three.js", "three, MIT licence"],
 ];
 function renderAbout() {
   if (UPDATE_LOG[0].v !== APP_VERSION) console.warn("UPDATE_LOG's top entry does not match APP_VERSION");
@@ -1599,11 +1609,13 @@ async function loadRooms() {
   const rows = await api.myBoards();
   let dir = [];
   try { dir = (await api.listRooms()).filter((d) => !rows.some((r) => r.id === d.id)); } catch { /* the room directory is optional */ }
+  let stats = new Map();
+  try { stats = new Map((await api.planetRooms()).map((s) => [s.id, s])); } catch { /* sizes and lights are optional */ }
   const v = roomsStore();
   const photos = [...rows, ...dir].map((r) => r.photo_path).filter((p) => p && !state.urls[p]);
   if (photos.length) { try { Object.assign(state.urls, await api.mediaUrls(photos)); } catch { /* photos are optional */ } }
   const people = await Promise.all(rows.map((r) => api.roomPeople(r.id).catch(() => [])));
-  const list = rows.map((r, i) => ({ ...r, member: true, people: people[i], last: v.opened[r.id] || Date.parse(r.joined_at) || 0 }));
+  const list = rows.map((r, i) => ({ ...r, member: true, people: people[i], members: stats.get(r.id)?.member_count || people[i].length + 1, activity: stats.get(r.id)?.activity_7d || 0, last: v.opened[r.id] || Date.parse(r.joined_at) || 0 }));
   list.sort((a, b) => b.last - a.last);
   for (const d of dir) list.push({ ...d, member: false, people: [], last: 0 });
   return list;
@@ -1617,8 +1629,80 @@ async function showMenu() {
   // no rooms at all can also mean the sign-in quietly ended: check before showing an empty map
   if (!roomsState.list.length && !(await api.checkSession())) return onLostSession();
   if (pendingJoinCode) return showPair();   // opened from an invite link: go straight to the code
+  await loadPlanets();
+  if ($("#menu").hidden) return;            // left the map while it was loading
+  closePlanetCard();
   renderRooms();
+  if (planets3d) planets3d.home(true);
   if (menuMusicOn) menuMusicStart();   // starts on the first tap if the browser needs one
+}
+// 3D room map (planets.js). If it can't run on this device, the 2D map below is used instead.
+let planets3d = null, planetsTried = false, planetRoom = null;
+async function loadPlanets() {
+  if (document.documentElement.classList.contains("no-deco")) { setPlanets(null); planetsTried = false; return; }
+  if (planetsTried) return;
+  planetsTried = true;
+  try {
+    const { createPlanetView } = await import("./planets.js?v=86");
+    setPlanets(createPlanetView({
+      canvas: freshPlanetCanvas(),
+      isVisible: () => !!planets3d && !$("#menu").hidden,
+      isStill: () => prefersReducedMotion() || document.documentElement.classList.contains("calm"),
+      labelFor: roomCardEl,
+      onTap: (id) => roomCardEl(id)?.click(),
+      onFocus: (on) => { $("#planetUnfocus").hidden = !on; },
+      onSlow: (on) => { $("#planetSlow").hidden = !on; },
+      onLost: () => { setPlanets(null); closePlanetCard(); if (!$("#menu").hidden) renderRooms(); },
+    }));
+  } catch (e) { console.warn("3D map unavailable, using the 2D map", e); setPlanets(null); }
+}
+// a canvas that has lost its 3D context can't be reused, so always start with a new one
+function freshPlanetCanvas() {
+  const old = $("#planetCanvas"), cv = old.cloneNode(false);
+  old.replaceWith(cv);
+  return cv;
+}
+function setPlanets(view) {
+  planets3d = view;
+  $("#menu").classList.toggle("planets-3d", !!view);
+  if (!view) { $("#planetUnfocus").hidden = true; $("#planetSlow").hidden = true; }
+}
+const peopleIn = (r) => (r.member ? r.members : r.member_count) || 0;
+const roomCardEl = (id) => document.querySelector(`#roomGrid .room[data-id="${CSS.escape(id)}"]`);
+function focusPlanet(r) {
+  closePlanetCard();
+  // your rooms get the small card; other rooms keep the existing join sheet and its rules
+  if (!planets3d.focus(r.id, () => (r.member ? openPlanetCard(r) : openPeek(r)))) r.member ? openRoom(r) : openPeek(r);
+}
+function openPlanetCard(r) {
+  planetRoom = r;
+  $("#planetName").textContent = roomTitle(r);
+  const others = r.members - 1, who = others < 1 ? "only you so far" : `you and ${others} other${others === 1 ? "" : "s"}`;
+  $("#planetBadge").textContent = r.locked ? "🔒 Locked to new people" : "Open room";
+  $("#planetMeta").textContent = `${r.members} of 10 inside · ${r.activity} ${r.activity === 1 ? "event" : "events"} in the last 7 days · ${who}`;
+  $("#planetCode").textContent = r.code ? `Code: ${fmtCode(r.code)}` : "";
+  $("#planetDelete").hidden = !(r.created_by && state.me && r.created_by === state.me.id);
+  $("#planetCard").hidden = false;
+}
+function closePlanetCard() {
+  planetRoom = null; $("#planetCard").hidden = true;
+  if (planets3d) planets3d.release();
+}
+function closeRoomPeek() { closeSheet("roomPeek"); if (planets3d) planets3d.release(); }
+async function deletePlanetRoom() {
+  if (!planetRoom) return;
+  peekRoom = planetRoom; setError($("#peekError"));
+  await deletePeek();
+  if (!$("#peekError").hidden) toast($("#peekError").textContent, 4000);   // that message lives on the closed sheet
+}
+function syncPlanets(visible, arriving) {
+  // your rooms first, oldest first: opening a room must not move its planet
+  const order = [...visible].sort((a, b) => (b.member - a.member) || (Date.parse(a.joined_at) || 0) - (Date.parse(b.joined_at) || 0) || (a.id < b.id ? -1 : 1));
+  planets3d.setRooms(order.map((r) => ({
+    id: r.id, member: r.member, locked: !!r.locked, members: peopleIn(r), activity: r.member ? r.activity : 0,
+    color: parseInt(roomCardEl(r.id).style.getPropertyValue("--planet").trim().slice(1), 16) || 0x7cc4ff,
+  })), arriving);
+  planets3d.start();
 }
 // Solar-system menu. The sun sits in the middle. Each board has its own orbit, and new orbits open
 // further out in the order you joined. Planets go round at their own speed (inner ones faster).
@@ -1664,7 +1748,7 @@ function initOrbitPan(grid) {
   grid.addEventListener("pointercancel", end);
 }
 function placeOrbits(now) {
-  const grid = $("#roomGrid"); if (!grid) return;
+  const grid = $("#roomGrid"); if (!grid || planets3d) return;
   const t = now / 1000;
   for (const card of grid.querySelectorAll(".room")) {
     const o = card._orbit; if (!o) continue;
@@ -1674,7 +1758,7 @@ function placeOrbits(now) {
   }
 }
 function moveOrbits(now) {
-  if (!$("#roomGrid") || $("#menu").hidden) { orbitRaf = 0; return; }   // stop while the menu is closed
+  if (!$("#roomGrid") || planets3d || $("#menu").hidden) { orbitRaf = 0; return; }   // stop while the menu is closed
   placeOrbits(now);
   orbitRaf = requestAnimationFrame(moveOrbits);
 }
@@ -1711,10 +1795,11 @@ function renderRooms() {
   });
   setPan(panX, panY);
   placeOrbits(performance.now());
+  if (planets3d) syncPlanets(visible, new Set(firstRun ? [] : visible.filter((r) => !seen.has(r.id)).map((r) => r.id)));
   roomsSave({ ...v, seen: roomsState.list.map((r) => r.id) });
   $("#menuHint").textContent = roomsState.edit
     ? "Tap × to hide a board. Nothing is deleted."
-    : visible.length ? "Drag to look around. Tap a planet to jump in." : roomsState.list.length ? "Every board is hidden. Show one below." : "No rooms yet. Start one with the button below.";
+    : visible.length ? (planets3d ? "Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to move · tap a planet" : "Drag to look around. Tap a planet to jump in.") : roomsState.list.length ? "Every board is hidden. Show one below." : "No rooms yet. Start one with the button below.";
   $("#hiddenTray").hidden = !hidden.length;
   const list = $("#hiddenList"); list.innerHTML = "";
   for (const r of hidden) {
@@ -1750,7 +1835,8 @@ function roomCard(r, i) {
   const name = document.createElement("span"); name.className = "room-name"; name.textContent = roomTitle(r);
   const code = document.createElement("span"); code.className = "room-code";
   code.textContent = r.member ? fmtCode(r.code) + (r.locked ? "  · 🔒 locked" : "") : `${r.member_count || 0} in room${r.locked ? " · 🔒" : ""}`;
-  c.append(sys, name, code);
+  const count = document.createElement("span"); count.className = "room-count"; count.textContent = `${peopleIn(r)} of 10 inside`;
+  c.append(sys, name, code, count);
   if (roomsState.edit && r.member) {
     const x = document.createElement("span"); x.className = "room-x"; x.textContent = "×"; x.setAttribute("aria-label", "Hide this room");
     c.appendChild(x);
@@ -1781,6 +1867,7 @@ function roomCard(r, i) {
   c.onclick = (e) => {
     e.stopPropagation();
     if (swiped) { swiped = false; return; }
+    if (planets3d && !roomsState.edit) return focusPlanet(r);
     if (!r.member) return openPeek(r);
     roomsState.edit ? hideRoom(r.id) : openRoom(r);
   };
@@ -2136,7 +2223,9 @@ function fxMapRemote(p) {
   if (!p || p.fx !== "room-gone" || !p.room) return;
   if ($("#menu").hidden) return;
   const card = document.querySelector(`#roomGrid .room[data-id="${CSS.escape(p.room)}"]`);
-  if (card) { const r = card.getBoundingClientRect(); fxFire("boom", r.x + r.width / 2, r.y + r.height * 0.4, false); }
+  if (planetRoom && planetRoom.id === p.room) closePlanetCard();
+  if (planets3d) { planets3d.explode(p.room); if (card) card.style.visibility = "hidden"; }
+  else if (card) { const r = card.getBoundingClientRect(); fxFire("boom", r.x + r.width / 2, r.y + r.height * 0.4, false); }
   setTimeout(() => {
     roomsState.list = roomsState.list.filter((x) => x.id !== p.room);
     if (!$("#menu").hidden) renderRooms();
@@ -6179,7 +6268,10 @@ function wireStatic() {
     roomChange(async () => { await api.setRoomListed(state.board.id, want); state.board.listed = want; renderRoomSheet(); }, want ? "Shown on the room map" : "Hidden from the room map. People inside still see it.");
   };
   $("#roomSheetBackdrop").onclick = () => closeSheet("roomSheet");
-  $("#peekJoin").onclick = joinPeek; $("#peekDelete").onclick = deletePeek; $("#peekClose").onclick = () => closeSheet("roomPeek"); $("#roomPeekBackdrop").onclick = () => closeSheet("roomPeek");
+  $("#peekJoin").onclick = joinPeek; $("#peekDelete").onclick = deletePeek; $("#peekClose").onclick = closeRoomPeek; $("#roomPeekBackdrop").onclick = closeRoomPeek;
+  $("#planetOpen").onclick = () => { const r = planetRoom; if (r) { closePlanetCard(); openRoom(r); } };
+  $("#planetDelete").onclick = deletePlanetRoom; $("#planetClose").onclick = closePlanetCard;
+  $("#planetUnfocus").onclick = () => { closePlanetCard(); if (planets3d) planets3d.home(); };
   $("#rsSaveName").onclick = () => {
     const name = $("#rsName").value.trim().slice(0, ROOM_NAME_MAX);
     if (!name) return toast("Type a room name first");
