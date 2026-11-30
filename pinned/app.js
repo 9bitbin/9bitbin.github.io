@@ -1653,7 +1653,7 @@ async function loadPlanets() {
   if (planetsTried) return;
   planetsTried = true;
   try {
-    const { createPlanetView } = await import("./planets.js?v=88");
+    const { createPlanetView } = await import("./planets.js?v=88.1");
     setPlanets(createPlanetView({
       canvas: freshPlanetCanvas(),
       isVisible: () => !!planets3d && !$("#menu").hidden,

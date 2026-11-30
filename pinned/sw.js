@@ -1,7 +1,7 @@
 // Pinned service worker: offline shell + push notifications
 const CACHE = "soy-v88";
 const BIBLE = "soy-bible-v1";
-const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./map.js", "./config.js", "./planets.js", "./games/shared/vendor/three.module.js", "./manifest.webmanifest", "./icons/icon-192.png"];
+const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./map.js", "./config.js", "./planets.js", "./deep-sky.js", "./games/shared/vendor/three.module.js", "./manifest.webmanifest", "./icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
