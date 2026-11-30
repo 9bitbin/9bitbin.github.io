@@ -1942,66 +1942,91 @@ function startStars() {
   requestAnimationFrame(frame);
 }
 
-// ambient space music for the menu: slow pads, drifting bells and a soft wind. Synthesized, no files.
+// Minimal 80s/90s space-odyssey ambience: long analog drones, sparse glass tones and cosmic wind.
 let mAc = null, mBus = null, mMaster = null, mTimer = null, mNext = 0, mStep = 0;
 let menuMusicOn = ls.get("pinned.menu.music", true) !== false;
-const M_CHORDS = [[57, 60, 64, 67, 71], [53, 57, 60, 64, 69], [55, 59, 62, 66, 69], [52, 55, 59, 62, 67]];
-const M_STEP = 1.5;   // seconds per step; a chord lasts 6 steps
+const M_CHORDS = [[45, 52, 57, 64], [41, 48, 55, 60], [43, 50, 55, 62], [38, 45, 52, 57]];
+const M_ARP = [12, 19, 24, 31, 36, 31, 24, 19];
+const M_STEP = 2.4;
 const mMidi = (m) => 440 * Math.pow(2, (m - 69) / 12);
-function mNoise(ctx, secs) { const n = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return b; }
+function mNoise(ctx, secs) { const n = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let last = 0; for (let i = 0; i < n; i++) { const white = Math.random() * 2 - 1; last = last * 0.985 + white * 0.015; d[i] = last * 3.2; } return b; }
 function mImpulse(ctx, secs, decay) { const n = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); } return b; }
 function menuMusicStart() {
   if (!menuMusicOn || mAc) return;
   try { mAc = new (window.AudioContext || window.webkitAudioContext)(); } catch { mAc = null; return; }
   if (mAc.state === "suspended") mAc.resume().catch(() => {});
   mMaster = mAc.createGain(); mMaster.gain.value = 0; mMaster.connect(mAc.destination);
-  mMaster.gain.linearRampToValueAtTime(0.45, mAc.currentTime + 5);
-  const verb = mAc.createConvolver(); verb.buffer = mImpulse(mAc, 5, 2.2);
-  const wet = mAc.createGain(); wet.gain.value = 0.6; verb.connect(wet); wet.connect(mMaster);
-  mBus = mAc.createGain(); mBus.gain.value = 0.7; mBus.connect(mMaster); mBus.connect(verb);
-  const wind = mAc.createBufferSource(); wind.buffer = mNoise(mAc, 4); wind.loop = true;
-  const bp = mAc.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 900; bp.Q.value = 0.3;
-  const wg = mAc.createGain(); wg.gain.value = 0.02;
-  const lfo = mAc.createOscillator(), lg = mAc.createGain(); lfo.frequency.value = 0.05; lg.gain.value = 0.015;
-  lfo.connect(lg); lg.connect(wg.gain);
-  wind.connect(bp); bp.connect(wg); wg.connect(mBus); wind.start(); lfo.start();
-  mNext = mAc.currentTime + 0.4; mStep = 0;
-  mTimer = setInterval(menuSchedule, 80);
+  mMaster.gain.linearRampToValueAtTime(0.36, mAc.currentTime + 7);
+  const verb = mAc.createConvolver(); verb.buffer = mImpulse(mAc, 7, 2.8);
+  const wet = mAc.createGain(); wet.gain.value = 0.72; verb.connect(wet); wet.connect(mMaster);
+  mBus = mAc.createGain(); mBus.gain.value = 0.82; mBus.connect(mMaster); mBus.connect(verb);
+
+  const wind = mAc.createBufferSource(); wind.buffer = mNoise(mAc, 8); wind.loop = true;
+  const lp = mAc.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 240; lp.Q.value = 0.7;
+  const wg = mAc.createGain(); wg.gain.value = 0.018;
+  const windLfo = mAc.createOscillator(), windLfoGain = mAc.createGain();
+  windLfo.type = "sine"; windLfo.frequency.value = 0.035;
+  windLfoGain.gain.value = 0.012;
+  windLfo.connect(windLfoGain); windLfoGain.connect(wg.gain);
+  wind.connect(lp); lp.connect(wg); wg.connect(mBus); wind.start(); windLfo.start();
+
+  const drift = mAc.createOscillator(), driftGain = mAc.createGain();
+  drift.type = "sine"; drift.frequency.value = 38;
+  driftGain.gain.value = 0.018;
+  drift.connect(driftGain); driftGain.connect(mBus); drift.start();
+
+  mNext = mAc.currentTime + 0.6; mStep = 0;
+  mTimer = setInterval(menuSchedule, 100);
 }
 function menuSchedule() {
   if (!mAc) return;
-  while (mNext < mAc.currentTime + 0.6) { menuPlayStep(mStep, mNext); mNext += M_STEP; mStep++; }
+  while (mNext < mAc.currentTime + 0.8) { menuPlayStep(mStep, mNext); mNext += M_STEP; mStep++; }
 }
 function menuPlayStep(s, t) {
-  const C = M_CHORDS[Math.floor(s / 6) % M_CHORDS.length];
-  if (s % 6 === 0) {
-    const d = 6 * M_STEP + 2.5;
-    for (const m of C.slice(0, 4)) mPad(mMidi(m), t, d);
+  const chord = M_CHORDS[Math.floor(s / 16) % M_CHORDS.length];
+  if (s % 16 === 0) {
+    const d = 16 * M_STEP + 4;
+    for (let i = 0; i < 3; i++) mPad(mMidi(chord[i]), t, d, i);
   }
-  if (Math.random() < 0.7) {
-    const m = C[Math.floor(Math.random() * C.length)] + 12 * (Math.random() < 0.5 ? 1 : 2);
-    mBell(mMidi(m), t + Math.random() * 0.6);
+  if (s % 4 === 0 && Math.random() < 0.72) {
+    const note = chord[1] + M_ARP[(s / 4) % M_ARP.length];
+    mGlass(mMidi(note), t + 0.12, 0.018);
   }
-  if (Math.random() < 0.35) {
-    const f = 1400 + Math.random() * 1200;
-    mBell(f, t + Math.random() * 1.2, 0.04, 2.8, f * 0.8);   // stardust
-  }
+  if (s % 8 === 3 && Math.random() < 0.38) mGlass(mMidi(chord[3] + 12), t + 0.4, 0.012, 5);
+  if (s % 16 === 10) mPulse(mMidi(29), t, 0.026, 4.8);
 }
-function mPad(f, t, d) {
+function mPad(f, t, d, voice) {
   const o1 = mAc.createOscillator(), o2 = mAc.createOscillator(), g = mAc.createGain(), lp = mAc.createBiquadFilter();
-  o1.type = "sine"; o2.type = "triangle"; o1.frequency.value = f; o2.frequency.value = f; o2.detune.value = 5;
-  lp.type = "lowpass"; lp.frequency.value = 800; lp.Q.value = 0.5;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.028, t + 2.5);
-  g.gain.setValueAtTime(0.028, t + d - 2.5); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o1.type = "sine"; o2.type = "triangle";
+  o1.frequency.value = f; o2.frequency.value = f;
+  o2.detune.value = voice % 2 ? -7 : 7;
+  lp.type = "lowpass"; lp.frequency.value = voice === 0 ? 620 : 460; lp.Q.value = 0.35;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.018, t + 3.8);
+  g.gain.setValueAtTime(0.018, t + d - 4.5);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
   o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(mBus);
-  o1.start(t); o2.start(t); o1.stop(t + d + 0.1); o2.stop(t + d + 0.1);
+  o1.start(t); o2.start(t); o1.stop(t + d + 0.2); o2.stop(t + d + 0.2);
 }
-function mBell(f, t, v = 0.05, d = 3.2, glideTo = null) {
-  const o = mAc.createOscillator(), g = mAc.createGain();
+function mGlass(f, t, v = 0.018, d = 3.8) {
+  const o = mAc.createOscillator(), g = mAc.createGain(), hp = mAc.createBiquadFilter();
   o.type = "sine"; o.frequency.setValueAtTime(f, t);
-  if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + d);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g); g.connect(mBus); o.start(t); o.stop(t + d + 0.1);
+  hp.type = "highpass"; hp.frequency.value = 180;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + 0.045);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(hp); hp.connect(g); g.connect(mBus);
+  o.start(t); o.stop(t + d + 0.1);
+}
+function mPulse(f, t, v = 0.026, d = 4.8) {
+  const o = mAc.createOscillator(), g = mAc.createGain(), lp = mAc.createBiquadFilter();
+  o.type = "triangle"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.997, t + d);
+  lp.type = "lowpass"; lp.frequency.value = 180;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + 1.2);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(lp); lp.connect(g); g.connect(mBus);
+  o.start(t); o.stop(t + d + 0.1);
 }
 function stopMenuMusic() {
   clearInterval(mTimer); mTimer = null;
