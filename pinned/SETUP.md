@@ -103,13 +103,13 @@ Never put the private key or the `service_role` / secret key in config.js.
 2. Share button > **Add to Home Screen** > Add.
 3. Open **Stuck on You from the home screen icon** (notifications only work from the icon, not the Safari tab).
 4. Enter your email > tap the link in your inbox > switch back to the app.
-5. Enter your name and color > **Start a new board**. You'll see your 8-character code.
+5. Enter your name and color > **+ New**. When your planet has formed, tap it to see your 8-character code, then tap **Open room**.
 6. Gear icon > Notifications > **Turn on** > Allow.
 
 **Android:**
 1. Open the link in **Chrome**.
 2. Menu (⋮) > **Add to Home screen** or **Install app**.
-3. Open it from the icon, sign in with email (tap the link, come back), enter name and color, then type the code under **Got a code?** > **Join board**.
+3. Open it from the icon, sign in with email (tap the link, come back), enter name and color, then tap **Join** and type the code. You'll join when it's complete.
 4. Gear icon > Notifications > **Turn on** > Allow.
 
 Test it: post a note from one phone while the other is locked.

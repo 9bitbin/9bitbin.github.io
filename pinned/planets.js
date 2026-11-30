@@ -118,7 +118,7 @@ const NIGHT_FS = `
 
 /* ---------- the view ---------- */
 // Throws if WebGL isn't available; app.js then keeps the 2D map.
-export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onTap, onFocus, onSlow, onLost }) {
+export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onTap, onFocus, onSlow, onLost, onFormed }) {
   const renderer = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   const scene = new THREE.Scene();
@@ -256,7 +256,7 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
     effects.push({ type: "form", id, update(dt) {
       const p = planets.get(id); t += dt;
       const k = Math.min(t / 3, 1), e = smooth(k);
-      if (!p || k >= 1) { if (p) p.body.scale.setScalar(p.size); drop(dust); return false; }
+      if (!p || k >= 1) { if (p) p.body.scale.setScalar(p.size); drop(dust); onFormed(id); return false; }
       const c = p.root.position;
       bits.forEach((b, i) => {
         const sw = Math.sin(t * 3 + b.off) * (1 - e) * 1.6, s = b.shell, R = p.size;

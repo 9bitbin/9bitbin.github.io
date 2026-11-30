@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;800&family=Michroma&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=88">
+  <link rel="stylesheet" href="styles.css?v=89">
 </head>
 <body>
   <!-- Login: email magic link -->
@@ -80,23 +80,6 @@
     </div>
   </section>
 
-  <!-- Pairing -->
-  <section id="pair" class="screen" hidden>
-    <button class="btn small pair-back" id="pairBack" hidden>← My rooms</button>
-    <div class="card intro">
-      <h1>Your board</h1>
-      <p class="muted">One of you starts the board, the other joins with the code.</p>
-      <button class="btn primary" id="createBoard">Start a new board</button>
-      <div class="divider"><span>or</span></div>
-      <label class="field">
-        <span>Got a code?</span>
-        <input id="codeInput" maxlength="9" placeholder="XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false">
-      </label>
-      <button class="btn" id="joinBoard">Join board</button>
-      <p class="error" id="pairError" hidden></p>
-    </div>
-  </section>
-
   <!-- Board -->
   <section id="menu" class="screen menu-screen" hidden aria-label="Your rooms">
     <canvas id="starCanvas" aria-hidden="true"></canvas>
@@ -108,11 +91,12 @@
         <button class="chip-btn" id="planetUnfocus" hidden>Unfocus</button>
         <button class="chip-btn" id="menuMusic" aria-pressed="true" aria-label="Ambient music on or off">🎵</button>
         <button class="chip-btn" id="menuEdit" aria-pressed="false">Edit</button>
-        <button class="chip-btn" id="menuNew" aria-label="Create or join a room">+ New room</button>
+        <button class="chip-btn" id="menuJoin" aria-label="Join room with a code" aria-expanded="false" aria-controls="joinPanel"><span class="long">Join room</span><span class="short">Join</span></button>
+        <button class="chip-btn" id="menuNew" aria-label="New room" disabled><span class="long">+ New room</span><span class="short">+ New</span></button>
       </div>
     </header>
     <div class="planet-slow" id="planetSlow" hidden>Slow motion</div>
-    <p class="menu-hint" id="menuHint">Tap a room to jump straight in.</p>
+    <p class="menu-hint" id="menuHint" role="status">Tap a room to jump straight in.</p>
     <div class="room-grid" id="roomGrid"></div>
     <div class="hidden-tray" id="hiddenTray" hidden>
       <p class="menu-hint">Hidden on this device</p>
@@ -129,6 +113,16 @@
         <button class="btn danger" id="planetDelete" hidden>Delete room</button>
       </div>
     </div>
+    <div class="join-panel" id="joinPanel" role="dialog" aria-labelledby="joinTitle" hidden>
+      <button class="join-close" id="joinClose" aria-label="Close">×</button>
+      <h2 id="joinTitle">Join a room</h2>
+      <label for="joinCode">Enter the 8-character code</label>
+      <input id="joinCode" placeholder="XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-describedby="joinStatus">
+      <div class="join-bar" aria-hidden="true"><i id="joinBar"></i></div>
+      <p class="join-status" id="joinStatus" role="status"></p>
+      <button class="btn primary" id="joinGo" hidden>Join</button>
+    </div>
+    <canvas id="joinFizz" aria-hidden="true" hidden></canvas>
   </section>
     <div class="sheet-backdrop" id="roomPeekBackdrop" hidden></div>
     <section class="sheet more room-sheet" id="roomPeek" hidden aria-label="Room">
@@ -786,7 +780,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <!-- bump ?v= on every update so the page never mixes old and new files -->
-  <script type="module" src="app.js?v=88"></script>
+  <script type="module" src="app.js?v=89"></script>
   <!-- theme builder lives at the top level so it stacks above Settings -->
     <div class="sheet-backdrop" id="themeBuilderBackdrop" hidden></div>
     <section class="sheet tall tb" id="themeBuilder" hidden aria-label="Theme builder">
