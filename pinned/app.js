@@ -1,7 +1,7 @@
 import { haversine, bearing, compassOf, fmtDist, fmtAcc, buildMapModel } from "./map.js";
 // Pinned: shared sticky-note board for two
 import { CONFIG } from "./config.js";
-import { openChurch } from "./church.js?v=88";   // bump with index.html's ?v=
+import { openChurch } from "./church.js?v=89";   // bump with index.html's ?v=
 
 // ---------------------------------------------------------------- constants
 const BOARD_W = 420;                 // virtual board width (same on every phone)
@@ -61,7 +61,7 @@ const QUESTIONS = [
 
 const $ = (s) => document.querySelector(s);
 // ---- Batch A: small platform helpers ----
-const APP_VERSION = "soy-v88";
+const APP_VERSION = "soy-v89";
 
 const prefersReducedMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
@@ -811,7 +811,7 @@ function toast(msg, ms = 2600, action = null) {
   }
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
-function show(id) { for (const s of ["#login", "#linked", "#welcome", "#pair", "#menu", "#boardScreen"]) $(s).hidden = s !== id; }
+function show(id) { for (const s of ["#login", "#linked", "#welcome", "#menu", "#boardScreen"]) $(s).hidden = s !== id; }
 function setError(el, msg) { el.textContent = msg || ""; el.hidden = !msg; }
 function busy(btn, on, label) {
   if (on) { btn.dataset.label = btn.textContent; btn.textContent = label || "…"; btn.disabled = true; }
@@ -1297,6 +1297,7 @@ function renderFeelSwitches() {
 // ---- Update log and credits (Settings, About) ----
 // RULE: every release adds one entry at the TOP of UPDATE_LOG. Its `v` must match APP_VERSION and the sw.js CACHE name.
 const UPDATE_LOG = [
+  { v: "soy-v89", date: "2026-11-30", title: "New rooms on the map", items: ["+ New room keeps you on the map and forms your room's planet. Tap the planet to zoom in and open the room", "Join room opens a see-through panel that fizzles in over the map. It joins when the code is complete, and you can paste an invite link", "Wrong codes and locked or full rooms are explained in the panel, so you can fix the code or try again", "Invite links open the same panel with the code filled in. Press Join to enter the room", "Reduce Motion and the calm setting skip both animations", "The 3D map has a new sky: fainter white stars, galaxies in new places each visit, and more varied shooting stars"] },
   { v: "soy-v88", date: "2026-11-30", title: "3D map freeze fix", items: ["The 3D map keeps moving while your rooms load after you leave a board", "Planets you select and camera moves you make while it loads are kept", "An open room card updates with new details, or closes if its room is gone"] },
   { v: "soy-v87", date: "2026-11-30", title: "Lost signal sign-in", items: ["The sign-in pages now start in near darkness, with a faint signal", "A planet appears and the signal gets stronger as you sign in", "New people: the color you pick becomes the planet's glow and the signal", "Reduce Motion and the calm setting keep the scene still; turning off decorations hides it", "Sign-in pages scroll properly on short screens and sideways phones", "On wide screens, the sign-in panel stays close to the planet"] },
   { v: "soy-v86", date: "2026-11-30", title: "Your rooms in 3D", items: ["Your rooms are now a 3D solar system: drag to turn and tilt, scroll or pinch to zoom, right-drag or use two fingers to move", "Tap a planet to fly to it; Unfocus takes you back to the full map", "Planets grow with the people inside, and every room shows how many that is", "In rooms you're in, recent activity also makes the planet bigger and adds night lights (needs the planet_rooms database function)", "New rooms form from dust, and deleted rooms break apart in slow motion", "If 3D can't run on your device, you get the 2D map"] },
@@ -1525,6 +1526,7 @@ let lostSessionShown = false;
 function onLostSession() {
   if (lostSessionShown) return;
   lostSessionShown = true;
+  closeJoin();
   try { if (state.board) resetBoardState(); } catch { /* keep going */ }
   state.me = null;
   showLogin("You were signed out. Send yourself a new sign-in link to get back into your rooms.");
@@ -1599,7 +1601,9 @@ function startPolling(nonce) {
 // Every room you're in is listed here, most recently opened first. Hiding a room only hides it
 // on this device. Nothing is left or deleted, and entering the code again brings it back.
 const ROOMS_KEY = "pinned.rooms";
-const roomsState = { list: [], edit: false, busy: false };
+const roomsState = { list: [], edit: false, busy: false, ready: false, creating: false, newId: null, note: "" };
+const formingRooms = new Set();   // rooms whose planets are still forming on the 3D map
+const mapStill = () => prefersReducedMotion() || document.documentElement.classList.contains("calm");
 function roomsStore() { const v = ls.get(ROOMS_KEY, null) || {}; return { hidden: Array.isArray(v.hidden) ? v.hidden : [], opened: v.opened || {}, seen: Array.isArray(v.seen) ? v.seen : null }; }
 function roomsSave(v) { ls.set(ROOMS_KEY, v); }
 function markRoomOpened(boardId) {
@@ -1629,15 +1633,19 @@ async function showMenu() {
   // coming back from a board: the planets are still here, so move them now instead of waiting for the rooms to reload
   const mapReady = !!planets3d;
   if (mapReady) { closePlanetCard(); planets3d.home(true); planets3d.start(); }
-  try { roomsState.list = await loadRooms(); }
-  catch (e) { toast(e.message || "Couldn't load the rooms"); roomsState.list = roomsState.list || []; }
+  const asked = performance.now();
+  try {
+    const rows = await loadRooms();
+    // keep a room you made while this list was loading
+    roomsState.list = [...rows, ...roomsState.list.filter((r) => r.madeAt > asked && !rows.some((x) => x.id === r.id))];
+  } catch (e) { toast(e.message || "Couldn't load the rooms"); roomsState.list = roomsState.list || []; }
   // no rooms at all can also mean the sign-in quietly ended: check before showing an empty map
   if (!roomsState.list.length && !(await api.checkSession())) return onLostSession();
-  if (pendingJoinCode) return showPair();   // opened from an invite link: go straight to the code
   await loadPlanets();
   if ($("#menu").hidden) return;            // left the map while it was loading
   const keepView = mapReady && !!planets3d;   // the map was already in use, so keep the selected planet and camera
   if (!keepView) closePlanetCard();
+  roomsState.ready = true;
   renderRooms();
   if (planets3d && !keepView) planets3d.home(true);
   if (planetRoom) {   // an open card gets the new details, or closes if its room is gone
@@ -1645,6 +1653,7 @@ async function showMenu() {
     if (now) openPlanetCard(now); else closePlanetCard();
   }
   if (menuMusicOn) menuMusicStart();   // starts on the first tap if the browser needs one
+  if (pendingJoinCode && openJoin(pendingJoinCode)) pendingJoinCode = null;   // opened from an invite link
 }
 // 3D room map (planets.js). If it can't run on this device, the 2D map below is used instead.
 let planets3d = null, planetsTried = false, planetRoom = null;
@@ -1653,15 +1662,16 @@ async function loadPlanets() {
   if (planetsTried) return;
   planetsTried = true;
   try {
-    const { createPlanetView } = await import("./planets.js?v=88");
+    const { createPlanetView } = await import("./planets.js?v=89");
     setPlanets(createPlanetView({
       canvas: freshPlanetCanvas(),
       isVisible: () => !!planets3d && !$("#menu").hidden,
-      isStill: () => prefersReducedMotion() || document.documentElement.classList.contains("calm"),
+      isStill: mapStill,
       labelFor: roomCardEl,
       onTap: (id) => roomCardEl(id)?.click(),
       onFocus: (on) => { $("#planetUnfocus").hidden = !on; },
       onSlow: (on) => { $("#planetSlow").hidden = !on; },
+      onFormed: planetFormed,
       onLost: () => { setPlanets(null); closePlanetCard(); if (!$("#menu").hidden) renderRooms(); },
     }));
   } catch (e) { console.warn("3D map unavailable, using the 2D map", e); setPlanets(null); }
@@ -1675,12 +1685,14 @@ function freshPlanetCanvas() {
 function setPlanets(view) {
   planets3d = view;
   $("#menu").classList.toggle("planets-3d", !!view);
-  if (!view) { $("#planetUnfocus").hidden = true; $("#planetSlow").hidden = true; }
+  if (!view) { $("#planetUnfocus").hidden = true; $("#planetSlow").hidden = true; for (const id of [...formingRooms]) planetFormed(id); }
 }
 const peopleIn = (r) => (r.member ? r.members : r.member_count) || 0;
 const roomCardEl = (id) => document.querySelector(`#roomGrid .room[data-id="${CSS.escape(id)}"]`);
 function focusPlanet(r) {
+  closeJoin();
   closePlanetCard();
+  if (roomsState.note) { roomsState.note = ""; renderMenuHint(); }
   // your rooms get the small card; other rooms keep the existing join sheet and its rules
   if (!planets3d.focus(r.id, () => (r.member ? openPlanetCard(r) : openPeek(r)))) r.member ? openRoom(r) : openPeek(r);
 }
@@ -1789,6 +1801,8 @@ function renderRooms() {
   sun.setAttribute("aria-label", "Re-centre the map"); sun.onclick = () => setPan(0, 0);
   grid.appendChild(sun);
   const layout = orbitLayout(visible);
+  const arriving = new Set(firstRun ? [] : visible.filter((r) => !seen.has(r.id)).map((r) => r.id));
+  if (planets3d && !mapStill()) for (const id of arriving) formingRooms.add(id);
   for (const r of visible) {
     const o = layout(r), ring = document.createElement("span");
     ring.className = "orbit-ring" + (!firstRun && !seen.has(r.id) ? " arrive" : "");
@@ -1805,11 +1819,9 @@ function renderRooms() {
   });
   setPan(panX, panY);
   placeOrbits(performance.now());
-  if (planets3d) syncPlanets(visible, new Set(firstRun ? [] : visible.filter((r) => !seen.has(r.id)).map((r) => r.id)));
+  if (planets3d) syncPlanets(visible, arriving);
   roomsSave({ ...v, seen: roomsState.list.map((r) => r.id) });
-  $("#menuHint").textContent = roomsState.edit
-    ? "Tap × to hide a board. Nothing is deleted."
-    : visible.length ? (planets3d ? "Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to move · tap a planet" : "Drag to look around. Tap a planet to jump in.") : roomsState.list.length ? "Every board is hidden. Show one below." : "No rooms yet. Start one with the button below.";
+  renderMenuHint(visible.length);
   $("#hiddenTray").hidden = !hidden.length;
   const list = $("#hiddenList"); list.innerHTML = "";
   for (const r of hidden) {
@@ -1818,7 +1830,55 @@ function renderRooms() {
   }
   $("#menuEdit").setAttribute("aria-pressed", String(roomsState.edit));
   $("#menu").classList.toggle("editing", roomsState.edit);
+  syncNewButton();
   startOrbits();
+}
+function renderMenuHint(shown = document.querySelectorAll("#roomGrid .room").length) {
+  $("#menuHint").textContent = roomsState.edit
+    ? "Tap × to hide a board. Nothing is deleted."
+    : roomsState.note ? roomsState.note
+    : shown ? (planets3d ? "Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to move · tap a planet" : "Drag to look around. Tap a planet to jump in.")
+    : roomsState.list.length ? "Every board is hidden. Show one below." : "No rooms yet. Make one with + New, or join one with a code.";
+}
+const syncNewButton = () => { $("#menuNew").disabled = !roomsState.ready || roomsState.creating || !!roomsState.newId || join.busy; };
+// "+ New room": stay on the map and form the room's planet. Tapping the planet opens its card, like any other room.
+async function newRoom() {
+  if ($("#menuNew").disabled) return;
+  closeJoin(); closePlanetCard();
+  roomsState.creating = true; roomsState.edit = false; roomsState.note = "Creating your room…";
+  renderRooms();
+  try {
+    const b = await api.createBoard();
+    roomsState.note = "";
+    const known = roomsState.list.find((r) => r.id === b.id);
+    if (known) {                              // the server gave back a room you already have
+      toast("You already have this room");
+      if (!$("#menu").hidden) { showRoom(b.id); if (planets3d) focusPlanet(known); }
+      return;
+    }
+    // added last, so the planets already on the map keep their colors
+    roomsState.list.push({ created_by: state.me.id, my_bg: null, joined_at: new Date().toISOString(), ...b, member: true, people: [], members: 1, activity: 0, last: Date.now(), madeAt: performance.now() });
+    if ($("#menu").hidden) return;            // left the map: the planet forms when you come back
+    roomsState.newId = b.id; roomsState.note = "A new planet is forming…";
+    closePlanetCard();
+    renderRooms();
+    if (planets3d) planets3d.home();          // glide back, so the new orbit fits on screen
+    if (!formingRooms.has(b.id)) planetFormed(b.id);   // no 3D animation on this device
+  } catch (e) {
+    console.error("create room failed", e);
+    roomsState.note = "";
+    if (await signInGone(e)) return;
+    toast(e.message || "Couldn't create a room", 4000);
+  } finally { roomsState.creating = false; syncNewButton(); renderMenuHint(); }
+}
+function planetFormed(id) {
+  formingRooms.delete(id);
+  const card = roomCardEl(id);
+  if (card) { card.classList.remove("forming"); card.disabled = false; }
+  if (roomsState.newId !== id) return;
+  roomsState.newId = null;
+  roomsState.note = !card ? "" : planets3d ? "Your room is ready. Tap its planet to go closer." : "Your room is ready. Tap its planet to open it.";
+  syncNewButton(); renderMenuHint();
 }
 function roomTitle(r) {
   if (r.name) return r.name;
@@ -1829,7 +1889,8 @@ function roomTitle(r) {
 function roomCard(r, i) {
   const c = document.createElement("button");
   c.dataset.id = r.id;
-  c.type = "button"; c.className = "room" + (r.locked ? " locked" : "") + (r.member ? "" : " outside");
+  c.type = "button"; c.className = "room" + (r.locked ? " locked" : "") + (r.member ? "" : " outside") + (formingRooms.has(r.id) ? " forming" : "");
+  c.disabled = formingRooms.has(r.id);   // can't be opened until its planet has formed
   c.style.animationDelay = `${(-(i * 0.7) % 6.5).toFixed(2)}s`;
   const color = BRIGHT[(r.people || [])[0]?.color] || BRIGHT[["c1", "c2", "c3", "c4", "c5", "c6"][i % 6]];
   c.style.setProperty("--planet", color);
@@ -1877,6 +1938,8 @@ function roomCard(r, i) {
   c.onclick = (e) => {
     e.stopPropagation();
     if (swiped) { swiped = false; return; }
+    if (join.busy) return;   // already on the way into another room
+    closeJoin();
     if (planets3d && !roomsState.edit) return focusPlanet(r);
     if (!r.member) return openPeek(r);
     roomsState.edit ? hideRoom(r.id) : openRoom(r);
@@ -1890,7 +1953,7 @@ function hideRoom(id) {
 function showRoom(id) { const v = roomsStore(); v.hidden = v.hidden.filter((x) => x !== id); roomsSave(v); renderRooms(); }
 async function openRoom(r) {
   if (roomsState.busy && Date.now() - roomsState.busyAt < 12000) return;
-  roomsState.busy = true; roomsState.busyAt = Date.now();
+  roomsState.busy = true; roomsState.busyAt = Date.now(); roomsState.note = "";
   stopMenuMusic();
   try {
     if (state.board && state.board.id !== r.id) resetBoardState();
@@ -2101,6 +2164,12 @@ async function deletePeek() {
   } catch (e) { setError($("#peekError"), e.message || "Couldn't delete that room"); }
   busy(btn, false);
 }
+// "Sign in first" or a foreign-key error means this phone's sign-in points at an account that no longer exists
+async function signInGone(e) {
+  if (!/sign in first|foreign key|_fkey/i.test(e.message || "") || (await api.checkSession())) return false;
+  onLostSession();
+  return true;
+}
 async function joinPeek() {
   if (!peekRoom) return;
   setError($("#peekError"));
@@ -2116,8 +2185,7 @@ async function joinPeek() {
     fxAnnounce("pop");
   } catch (e) {
     console.error("join room failed", e);
-    // "Sign in first" or a foreign-key error means this phone's sign-in points at an account that no longer exists
-    if (/sign in first|foreign key|_fkey/i.test(e.message || "") && !(await api.checkSession())) { busy(btn, false); closeSheet("roomPeek"); return onLostSession(); }
+    if (await signInGone(e)) { busy(btn, false); closeSheet("roomPeek"); return; }
     setError($("#peekError"), e.message || "Couldn't join that room"); toast(e.message || "Couldn't join that room", 4000);
   }
   busy(btn, false);
@@ -2289,26 +2357,117 @@ function fxInit() {
     fxFire(fxSel, e.clientX, e.clientY, true);
   });
 }
-function showPair() {
-  show("#pair");
-  $("#pairBack").hidden = false;
-  if (pendingJoinCode) {
-    const inp = $("#codeInput"); inp.value = fmtCode(pendingJoinCode);
-    setTimeout(() => { inp.scrollIntoView({ block: "center" }); inp.focus(); }, 200);
-    toast("Code filled in — tap Join board");
+// ---------------------------------------------------------------- join room panel
+// Joins by itself when the 8th character is typed or pasted. The Join button only shows for invite links and retries.
+const join = { open: false, busy: false, tried: "", run: 0 };
+const JOIN_HELP = "You'll join as soon as the code is complete.";
+const cleanCode = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+function joinStatus(kind, text) {
+  $("#joinPanel").dataset.state = kind; $("#joinStatus").textContent = text;
+  $("#joinCode").setAttribute("aria-invalid", String(kind === "error"));
+}
+function setJoinCode(code) {
+  $("#joinCode").value = code.length > 4 ? code.slice(0, 4) + "-" + code.slice(4) : code;
+  $("#joinBar").style.transform = `scaleX(${code.length / 8})`;
+}
+function openJoin(invite = "") {
+  if (join.open || $("#menu").hidden) return false;
+  closePlanetCard();
+  join.open = true; join.tried = "";
+  $("#menuJoin").setAttribute("aria-expanded", "true");
+  setJoinCode(invite);
+  const ready = invite.length === 8;
+  $("#joinGo").hidden = !ready;
+  joinStatus("", ready ? "Your invite code is ready. Press Join to enter the room." : JOIN_HELP);
+  joinFizzle(true);
+  (ready ? $("#joinGo") : $("#joinCode")).focus({ preventScroll: true });   // focusing during the tap lets phones open the keyboard
+  return true;
+}
+function closeJoin() {
+  if (!join.open || join.busy) return Promise.resolve();
+  join.open = false;
+  $("#menuJoin").setAttribute("aria-expanded", "false");
+  if ($("#joinPanel").contains(document.activeElement)) $("#menuJoin").focus({ preventScroll: true });
+  return joinFizzle(false);
+}
+function onJoinInput() {
+  if (join.busy) return;
+  const inp = $("#joinCode"), raw = inp.value, at = inp.selectionStart, atEnd = at === raw.length;
+  const link = raw.match(/[?&]join=([a-z0-9-]+)/i);   // a pasted invite link works too
+  const code = cleanCode(link ? link[1] : raw);
+  setJoinCode(code);
+  if (!atEnd && !link) { const n = cleanCode(raw.slice(0, at)).length, pos = n + (n > 4 ? 1 : 0); inp.setSelectionRange(pos, pos); }   // keep the cursor in place when editing the middle
+  if (code.length === 8 && code === join.tried) return;   // same code that just failed: only retry when asked
+  join.tried = ""; $("#joinGo").hidden = true;
+  if (code.length === 8) return joinWithCode();
+  joinStatus("", code ? `${code.length} of 8` : JOIN_HELP);
+}
+async function joinWithCode() {
+  const code = cleanCode($("#joinCode").value);
+  if (!join.open || join.busy || code.length < 8) return;
+  const lock = (on) => { join.busy = on; $("#joinCode").readOnly = on; for (const id of ["joinGo", "joinClose", "menuJoin"]) $("#" + id).disabled = on; syncNewButton(); };
+  let timer;
+  lock(true); join.tried = code;
+  joinStatus("busy", "Joining…");
+  try {
+    // joining again is safe if the first try did get through
+    const b = await Promise.race([api.joinBoard(code), new Promise((_, no) => { timer = setTimeout(() => no(new Error("That took too long. Check your connection and try again.")), 15000); })]);
+    const mine = roomsState.list.find((r) => r.id === b.id && r.member);
+    joinStatus("ok", "You're in. Opening the room…");
+    if (!mapStill()) await new Promise((r) => setTimeout(r, 450));
+    lock(false);
+    const closed = closeJoin();
+    join.busy = true; syncNewButton();   // no other room can be opened while the panel fizzles out
+    await closed;
+    join.busy = false; syncNewButton();
+    if ($("#menu").hidden) return;       // signed out in the meantime
+    await openRoom({ my_bg: null, joined_at: new Date().toISOString(), ...mine, ...b, member: true });
+    fxAnnounce("pop");
+  } catch (e) {
+    console.warn("join with code failed", e);
+    lock(false);
+    if (await signInGone(e)) return closeJoin();
+    joinStatus("error", isNetworkError(e) ? "Couldn't connect. Check your connection and try again." : e.message || "Couldn't join that room");
+    $("#joinGo").hidden = false;
+    $("#joinCode").focus({ preventScroll: true }); $("#joinCode").select();   // typing replaces the code
+  } finally { clearTimeout(timer); }
+}
+// The glass panel forms from small sparkling squares, and breaks back up into them when it closes.
+function joinFizzle(show) {
+  const panel = $("#joinPanel"), cv = $("#joinFizz"), run = ++join.run;
+  const finish = () => { cv.hidden = true; panel.style.opacity = ""; panel.hidden = !show; };
+  panel.hidden = false;
+  const box = panel.getBoundingClientRect();
+  if (mapStill() || document.documentElement.classList.contains("no-deco") || !box.width) { finish(); return Promise.resolve(); }
+  const pad = 44, cell = 5, dpr = Math.min(devicePixelRatio || 1, 2), w = box.width + pad * 2, h = box.height + pad * 2, g = cv.getContext("2d");
+  cv.width = w * dpr; cv.height = h * dpr; g.scale(dpr, dpr);
+  Object.assign(cv.style, { left: `${box.left - pad}px`, top: `${box.top - pad}px`, width: `${w}px`, height: `${h}px` });
+  cv.hidden = false;
+  const bits = [];
+  for (let y = 0; y < box.height; y += cell) for (let x = 0; x < box.width; x += cell) {
+    const a = Math.random() * Math.PI * 2, d = 8 + Math.random() * 34;
+    bits.push({ x: x + pad, y: y + pad, dx: Math.cos(a) * d, dy: Math.sin(a) * d - 6, at: Math.random() * 0.5, spark: Math.random() < 0.16, rgb: Math.random() < 0.25 ? "246,215,122" : "170,205,255" });
   }
-}
-async function onCreateBoard() {
-  const btn = $("#createBoard"); busy(btn, true, "Creating…"); setError($("#pairError"));
-  try { await openBoard(await api.createBoard()); } catch (e) { setError($("#pairError"), e.message); }
-  busy(btn, false);
-}
-async function onJoinBoard() {
-  const code = $("#codeInput").value;
-  if (code.replace(/[^a-z0-9]/gi, "").length < 8) return setError($("#pairError"), "Codes are 8 characters.");
-  const btn = $("#joinBoard"); busy(btn, true, "Joining…"); setError($("#pairError"));
-  try { await openBoard(await api.joinBoard(code)); fxAnnounce("pop"); } catch (e) { setError($("#pairError"), e.message); }
-  busy(btn, false);
+  const time = show ? 850 : 550, from = performance.now(), part = (v) => Math.min(1, Math.max(0, v));
+  panel.style.opacity = show ? "0" : "1";
+  return new Promise((done) => {
+    const frame = (now) => {
+      if (run !== join.run) return done();          // opened or closed again part-way through
+      if ($("#menu").hidden) { finish(); return done(); }
+      const t = part((now - from) / time), k = show ? t : 1 - t, solid = part((k - 0.62) / 0.38);   // k: 0 = gone, 1 = solid
+      panel.style.opacity = String(solid);
+      g.clearRect(0, 0, w, h);
+      for (const b of bits) {
+        const p = part((k - b.at) / 0.4); if (!p) continue;
+        const away = (1 - p) * (1 - p), x = b.x + b.dx * away, y = b.y + b.dy * away, glow = b.spark ? Math.sin(p * Math.PI) : 0;
+        g.fillStyle = `rgba(52,70,125,${0.5 * p * (1 - solid)})`; g.fillRect(x, y, cell, cell);
+        if (glow > 0.02) { g.fillStyle = `rgba(${b.rgb},${glow})`; g.fillRect(x + 1, y + 1, 2.4, 2.4); }
+      }
+      if (t < 1) return requestAnimationFrame(frame);
+      finish(); done();
+    };
+    requestAnimationFrame(frame);
+  });
 }
 
 // ---------------------------------------------------------------- board
@@ -4920,7 +5079,6 @@ function resetBoardState() {
   hist.undo.length = 0; hist.redo.length = 0; renderHistBar();
   if (voice.on) leaveVoice();
   $("#connBanner").hidden = true;
-  $("#codeInput").value = ""; setError($("#pairError"));
 }
 
 function canDeleteBoard() {
@@ -6201,12 +6359,11 @@ function wireStatic() {
   $("#deleteAcctBtn").onclick = onDeleteAccount;
   $("#welcomeGo").onclick = onWelcome;
   $("#nameInput").addEventListener("keydown", (e) => e.key === "Enter" && onWelcome());
-  $("#createBoard").onclick = onCreateBoard;
-  $("#joinBoard").onclick = onJoinBoard;
-  $("#codeInput").addEventListener("input", (e) => {
-    const raw = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
-    e.target.value = raw.length > 4 ? raw.slice(0, 4) + "-" + raw.slice(4) : raw;
-  });
+  $("#joinCode").addEventListener("input", onJoinInput);
+  $("#joinCode").addEventListener("keydown", (e) => { if (e.key === "Enter") joinWithCode(); });
+  $("#joinGo").onclick = joinWithCode;
+  $("#joinClose").onclick = closeJoin;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeJoin(); });
 
   // composer
   $("#fab").onclick = openComposer;
@@ -6388,8 +6545,8 @@ function wireStatic() {
   $("#bDone").onclick = () => setInkMode(false);
   $("#openRooms").onclick = openRoomsFromBoard;
   $("#menuEdit").onclick = () => { roomsState.edit = !roomsState.edit; renderRooms(); };
-  $("#menuNew").onclick = () => showPair();
-  $("#pairBack").onclick = () => showMenu();
+  $("#menuJoin").onclick = () => { join.open ? closeJoin() : openJoin(); };
+  $("#menuNew").onclick = newRoom;
   $("#menuMusic").onclick = () => {
     menuMusicOn = !menuMusicOn; ls.set("pinned.menu.music", menuMusicOn);
     $("#menuMusic").setAttribute("aria-pressed", String(menuMusicOn)); $("#menuMusic").textContent = menuMusicOn ? "🎵" : "🔇";

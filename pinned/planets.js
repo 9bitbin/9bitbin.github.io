@@ -1,6 +1,7 @@
 // 3D room map. Draws the sun, planets and sky; app.js keeps owning rooms, permissions and buttons.
 // Room names are the existing HTML room buttons, positioned over the canvas (so they stay sharp and keyboard-usable).
 import * as THREE from "./games/shared/vendor/three.module.js";
+import { createDeepSky } from "./deep-sky.js";
 
 const SUN_R = 1.6, FOV = 55;
 const smooth = (k) => k * k * (3 - 2 * k);
@@ -68,20 +69,6 @@ function lightsTexture(activity, seed) {
   }
   return srgb(c);
 }
-function galaxyTexture(arms, hue) {
-  const c = canvas(256, 256), g = c.getContext("2d");
-  g.translate(128, 128); g.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 2600; i++) {
-    const t = Math.pow(Math.random(), 0.7), r = t * 120;
-    const a = t * 6 + ((Math.PI * 2) / arms) * Math.floor(Math.random() * arms) + (Math.random() - 0.5) * 0.6;
-    g.fillStyle = `hsla(${hue},80%,${70 - t * 30}%,${0.25 * (1 - t * 0.8)})`;
-    g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r * 0.45, 1 + Math.random() * 1.6, 0, 6.283); g.fill();
-  }
-  const core = g.createRadialGradient(0, 0, 0, 0, 0, 40);
-  core.addColorStop(0, "rgba(255,250,235,.95)"); core.addColorStop(1, "rgba(255,250,235,0)");
-  g.fillStyle = core; g.fillRect(-128, -128, 256, 256);
-  return srgb(c);
-}
 function glowTexture() {
   const c = canvas(64, 64), g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.35, "rgba(255,255,255,.75)"); r.addColorStop(1, "rgba(255,255,255,0)");
@@ -131,7 +118,7 @@ const NIGHT_FS = `
 
 /* ---------- the view ---------- */
 // Throws if WebGL isn't available; app.js then keeps the 2D map.
-export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onTap, onFocus, onSlow, onLost }) {
+export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onTap, onFocus, onSlow, onLost, onFormed }) {
   const renderer = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   const scene = new THREE.Scene();
@@ -151,23 +138,7 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
 
   // sky (follows the camera, so zooming out never leaves it)
   const sky = new THREE.Group(); scene.add(sky);
-  {
-    const N = 3500, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
-    for (let i = 0; i < N; i++) {
-      const d = randDir().multiplyScalar(rnd(150, 530)), kind = Math.random(), b = rnd(0.55, 1);
-      pos.set([d.x, d.y, d.z], i * 3);
-      col.set(kind > 0.85 ? [b, b * 0.95, b * 0.8] : kind > 0.7 ? [b * 0.8, b * 0.9, b] : [b, b, b * 0.85], i * 3);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    sky.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2.2, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })));
-  }
-  const galaxies = [[2, 210, 0.85, [-0.7, 0.15, -1]], [3, 260, 0.6, [0.8, -0.2, -0.9]], [2, 30, 0.5, [0.9, 0.3, 0.8]], [4, 290, 0.45, [-0.8, -0.3, 0.9]]].map(([arms, hue, opacity, dir]) => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: galaxyTexture(arms, hue), transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, rotation: rnd(0, 6) }));
-    s.scale.setScalar(rnd(90, 180)); s.position.set(...dir).normalize().multiplyScalar(450); sky.add(s);
-    return s;
-  });
+  const { updateGalaxies, updateShooters } = createDeepSky(sky);
 
   // sun
   const time = { value: 0 };
@@ -285,7 +256,7 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
     effects.push({ type: "form", id, update(dt) {
       const p = planets.get(id); t += dt;
       const k = Math.min(t / 3, 1), e = smooth(k);
-      if (!p || k >= 1) { if (p) p.body.scale.setScalar(p.size); drop(dust); return false; }
+      if (!p || k >= 1) { if (p) p.body.scale.setScalar(p.size); drop(dust); onFormed(id); return false; }
       const c = p.root.position;
       bits.forEach((b, i) => {
         const sw = Math.sin(t * 3 + b.off) * (1 - e) * 1.6, s = b.shell, R = p.size;
@@ -332,24 +303,6 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
       dust.geometry.attributes.position.needsUpdate = true; dust.material.opacity = 1 - k;
       return true;
     } });
-  }
-
-  /* ----- shooting stars ----- */
-  let shot = null, nextShot = 2;
-  function shootingStars(dt) {
-    if (!shot && (nextShot -= dt) <= 0) {
-      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
-      const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-      line.frustumCulled = false; sky.add(line);
-      shot = { line, head: randDir().multiplyScalar(rnd(90, 130)), dir: new THREE.Vector3(rnd(-0.5, 0.5), rnd(-0.6, -0.3), rnd(-0.5, 0.5)).normalize(), life: 1.2 };
-      nextShot = rnd(4, 13);
-    }
-    if (!shot) return;
-    shot.life -= dt; shot.head.addScaledVector(shot.dir, 60 * dt);
-    const a = shot.line.geometry.attributes.position, h = shot.head, d = shot.dir;
-    a.setXYZ(0, h.x, h.y, h.z); a.setXYZ(1, h.x - d.x * 14, h.y - d.y * 14, h.z - d.z * 14); a.needsUpdate = true;
-    shot.line.material.opacity = clamp(shot.life / 0.4, 0, 1) * 0.9;
-    if (shot.life <= 0) { sky.remove(shot.line); shot.line.geometry.dispose(); shot.line.material.dispose(); shot = null; }
   }
 
   /* ----- camera: drag turns, two fingers or right-drag pans, pinch or wheel zooms; it never rolls ----- */
@@ -458,9 +411,9 @@ export function createPlanetView({ canvas: el, isVisible, isStill, labelFor, onT
         else { flPos[i * 3] += flVel[i].x * dt; flPos[i * 3 + 1] += flVel[i].y * dt; flPos[i * 3 + 2] += flVel[i].z * dt; }
       }
       flGeo.attributes.position.needsUpdate = true;
-      for (const g of galaxies) g.material.rotation += dt * 0.01;
+      updateGalaxies(dt);
       for (const p of planets.values()) { p.angle += dt * p.speed; p.dist += (p.toDist - p.dist) * Math.min(1, dt * 2); place(p); p.globe.rotation.y += dt * 0.5; }
-      shootingStars(dt);
+      updateShooters(dt);
     }
     corona.scale.setScalar(2.4 * (1 + 0.03 * Math.sin(time.value * 2.3) + 0.02 * Math.sin(time.value * 4.7)));
     for (let i = effects.length - 1; i >= 0; i--) if (!effects[i].update(dt)) effects.splice(i, 1);
