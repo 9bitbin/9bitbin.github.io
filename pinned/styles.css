@@ -1490,5 +1490,6 @@ html.no-deco .ls-stage, html.no-deco .lost-signal::before, html.no-deco .lost-si
 @media (min-height: 780px) and (max-width: 899px) { .lost-signal .ls-stage + .card { margin: auto 0 0; } }
 @media (min-width: 900px) {
   .ls-stage { left: 4vw; top: 50%; width: min(58vw, 112vh); translate: 0 -50%; }
-  .lost-signal .ls-stage + .card { margin: auto 8vw auto auto; }
+  /* stays 32px from the planet's edge, however wide the screen is */
+  .lost-signal .ls-stage + .card { margin: auto auto auto min(4vw + min(58vw, 112vh) + 14px, 100% - 380px - 8vw); }
 }
