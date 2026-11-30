@@ -1,7 +1,7 @@
 import { haversine, bearing, compassOf, fmtDist, fmtAcc, buildMapModel } from "./map.js";
 // Pinned: shared sticky-note board for two
 import { CONFIG } from "./config.js";
-import { openChurch } from "./church.js?v=90";   // bump with index.html's ?v=
+import { openChurch } from "./church.js?v=91";   // bump with index.html's ?v=
 
 // ---------------------------------------------------------------- constants
 const BOARD_W = 420;                 // virtual board width (same on every phone)
@@ -61,7 +61,7 @@ const QUESTIONS = [
 
 const $ = (s) => document.querySelector(s);
 // ---- Batch A: small platform helpers ----
-const APP_VERSION = "soy-v90";
+const APP_VERSION = "soy-v91";
 
 const prefersReducedMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
@@ -85,6 +85,7 @@ const localDateKey = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth()
 const toLocalInput = (d) => `${localDateKey(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 
 // ================================================================ backends
+const PAGE_ROWS = 1000;   // the most rows to ask for at once (Supabase's usual limit)
 // Both backends expose the same async interface.
 
 function createSupabaseApi() {
@@ -94,6 +95,31 @@ function createSupabaseApi() {
   const urlCache = new Map();
   const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
   const myId = () => session?.user?.id;
+  // Reads all of a board's rows from a table, in batches. Supabase cuts long lists short without an error.
+  // Each batch starts after the last row of the one before, not at a row number, so rows that are added or
+  // deleted part-way through can't make it skip any. If a batch fails, it throws, so a partial list is never used.
+  // signal: cancels it.
+  // keys: the columns to go by. One key must be unique. With two, a pair can repeat, so that pair is read again.
+  const cancelable = (q, signal) => (signal ? q.abortSignal(signal) : q);
+  async function readAll(table, boardId, { signal, cols = "*", keys = ["id"], unique = keys, filter = (q) => q } = {}) {
+    const rows = new Map(), [a, b] = keys;
+    for (let last = null, size = 0; ;) {
+      let q = filter(sb.from(table).select(cols, last ? {} : { count: "exact" }).eq("board_id", boardId));
+      for (const k of keys) q = q.order(k);
+      if (last) q = b ? q.or(`${a}.gt.${last[a]},and(${a}.eq.${last[a]},${b}.gte.${last[b]})`) : q.gt(a, last[a]);
+      const res = await cancelable(q.limit(PAGE_ROWS), signal), page = must(res), before = rows.size;
+      lastBatch = Date.now();
+      for (const r of page) rows.set(unique.map((k) => r[k]).join("|"), r);
+      if (!last) {
+        size = page.length;   // the server's own limit can be lower than PAGE_ROWS
+        if (!size || (res.count != null && res.count <= size)) break;
+      } else if (page.length < size) break;
+      if (rows.size === before) throw new Error("Couldn't load the whole board");
+      last = page[page.length - 1];
+    }
+    return [...rows.values()];
+  }
+  const oldestFirst = (x, y) => (x.created_at < y.created_at ? -1 : x.created_at > y.created_at ? 1 : 0);
 
   return {
     async init() {
@@ -284,7 +310,7 @@ function createSupabaseApi() {
         .sort((x, y) => (x.joined_at < y.joined_at ? -1 : 1));
     },
     async touchSeen(boardId) { try { await sb.rpc("touch_seen", { b: boardId }); } catch { /* v4 */ } },
-    async listStrokes(boardId) { return must(await sb.from("strokes").select("*").eq("board_id", boardId).order("created_at")); },
+    async listStrokes(boardId, signal) { return (await readAll("strokes", boardId, { signal })).sort(oldestFirst); },
     async addStroke(s) { must(await sb.from("strokes").insert(s)); },
     async deleteStroke(id) { must(await sb.from("strokes").delete().eq("id", id)); },
     async updateStroke(id, patch) { must(await sb.from("strokes").update(patch).eq("id", id)); },
@@ -304,8 +330,12 @@ function createSupabaseApi() {
       const { error } = await sb.rpc("delete_board", { b: boardId });
       if (error) throw new Error(/function .*delete_board|schema cache/i.test(error.message) ? "Run upgrade-v3.sql in Supabase first (see SETUP)." : error.message);
     },
-    async listNotes(boardId) {
-      return must(await sb.from("notes").select("*").eq("board_id", boardId).order("z", { ascending: true }));
+    async listNotes(boardId, signal) {
+      return (await readAll("notes", boardId, { signal })).sort((x, y) => x.z - y.z);
+    },
+    // scheduled notes whose time is after `since`. The database hides other people's until they're due
+    async listScheduledSince(boardId, since) {
+      return readAll("notes", boardId, { filter: (q) => q.gte("show_at", since) });
     },
     async addNote(n) { return must(await sb.from("notes").insert(n).select().single()); },
     async updateNote(id, patch) {
@@ -331,14 +361,18 @@ function createSupabaseApi() {
     async mediaUrls(paths) {
       const need = paths.filter((p) => p && !urlCache.has(p));
       if (need.length) {
-        const rows = must(await bucket().createSignedUrls(need, 60 * 60 * 24 * 7));
-        rows.forEach((r) => r.signedUrl && urlCache.set(r.path, r.signedUrl));
+        for (let i = 0; i < need.length; i += 500) {
+          const rows = must(await bucket().createSignedUrls(need.slice(i, i + 500), 60 * 60 * 24 * 7));
+          rows.forEach((r) => r.signedUrl && urlCache.set(r.path, r.signedUrl));
+        }
       }
       return Object.fromEntries(paths.map((p) => [p, urlCache.get(p)]));
     },
 
     // reactions / replies / answers / check-ins (v2 database upgrade)
-    async listReactions(boardId) { return must(await sb.from("reactions").select("note_id,user_id,emoji").eq("board_id", boardId)); },
+    async listReactions(boardId, signal) {
+      return readAll("reactions", boardId, { signal, cols: "note_id,user_id,emoji", keys: ["note_id", "user_id"], unique: ["note_id", "user_id", "emoji"] });
+    },
     async listFeedbackThreads() { return must(await sb.from("feedback_threads_v").select("*").order("created_at", { ascending: false }).limit(300)); },
     async listFeedbackPosts() { return must(await sb.from("feedback_posts_v").select("*").order("created_at", { ascending: true }).limit(3000)); },
     async newFeedbackThread(title, body, anonymous) { must(await sb.rpc("feedback_new_thread", { p_title: title, p_body: body, p_anonymous: anonymous })); },
@@ -357,7 +391,7 @@ function createSupabaseApi() {
     async submitScore(boardId, game, score) { must(await sb.from("board_scores").insert({ board_id: boardId, user_id: myId(), game, score })); },
     async addReaction(r) { must(await sb.from("reactions").insert(r)); },
     async removeReaction(noteId, emoji) { must(await sb.from("reactions").delete().eq("note_id", noteId).eq("user_id", myId()).eq("emoji", emoji)); },
-    async listReplies(boardId) { return must(await sb.from("replies").select("*").eq("board_id", boardId).order("created_at")); },
+    async listReplies(boardId, signal) { return (await readAll("replies", boardId, { signal })).sort(oldestFirst); },
     async addReply(r) { return must(await sb.from("replies").insert(r).select().single()); },
     async listAnswers(boardId, since) { return must(await sb.from("answers").select("*").eq("board_id", boardId).gte("qdate", since).order("qdate", { ascending: false })); },
     async saveAnswer(boardId, qdate, body) { must(await sb.from("answers").upsert({ board_id: boardId, user_id: myId(), qdate, body })); },
@@ -365,7 +399,7 @@ function createSupabaseApi() {
       const rows = must(await sb.rpc("answer_status", { b: boardId, d: qdate })) || [];
       return rows.map((x) => (typeof x === "string" ? x : x.answer_status));
     },
-    async listPings(boardId) { return must(await sb.from("pings").select("*").eq("board_id", boardId).order("created_at", { ascending: false }).limit(40)); },
+    async listPings(boardId, signal) { return must(await cancelable(sb.from("pings").select("*").eq("board_id", boardId).order("created_at", { ascending: false }).limit(40), signal)); },
     async sendPing(boardId, kind) { return must(await sb.from("pings").insert({ board_id: boardId, user_id: myId(), kind }).select().single()); },
 
     pauseBoard() { for (const c of [channel, extras, chatCh, inkCh]) if (c) sb.removeChannel(c); channel = extras = chatCh = inkCh = null; },
@@ -1297,6 +1331,7 @@ function renderFeelSwitches() {
 // ---- Update log and credits (Settings, About) ----
 // RULE: every release adds one entry at the TOP of UPDATE_LOG. Its `v` must match APP_VERSION and the sw.js CACHE name.
 const UPDATE_LOG = [
+  { v: "soy-v91", date: "2026-11-30", title: "Big boards load fully", items: ["Boards with more than 1,000 notes, pen strokes, replies or reactions now load completely", "Top-layer notes on big boards no longer disappear when the board refreshes", "Notes and lines that are added, moved or deleted while a board is loading stay that way", "Leaving a room while it's loading can't mix up its notes or live updates with another room's", "Big boards use less data: live changes still arrive straight away, and the full refresh runs every 5 minutes instead of every 30 seconds", "Board exports include every note and reply"] },
   { v: "soy-v90", date: "2026-11-30", title: "A livelier solar system", items: ["The map buttons are now in one menu at the top right: New room, Join room, Edit rooms, Unfocus, Comet paths, Asteroid faces and Music", "Planets follow real oval orbits with the sun off-centre. They move faster near the sun, and outer planets take longer to go round", "Three comets with glowing dust trails and gas tails swing past the sun on long orbits. Turn on Comet paths to see their routes", "Four little satellites circle your planets, and asteroids drift past the last orbit. Turn on Asteroid faces to make them smile", "14 galaxies are spread around the sky, and each one slowly spins", "The menu remembers your Comet paths, Asteroid faces and Music choices on this device", "In edit mode, the × no longer covers room names", "Reduce Motion and the calm setting keep everything in space still"] },
   { v: "soy-v89", date: "2026-11-30", title: "New rooms on the map", items: ["+ New room keeps you on the map and forms your room's planet. Tap the planet to zoom in and open the room", "Join room opens a see-through panel that fizzles in over the map. It joins when the code is complete, and you can paste an invite link", "Wrong codes and locked or full rooms are explained in the panel, so you can fix the code or try again", "Invite links open the same panel with the code filled in. Press Join to enter the room", "Reduce Motion and the calm setting skip both animations", "The 3D map has a new sky: fainter white stars, galaxies in new places each visit, and more varied shooting stars"] },
   { v: "soy-v88", date: "2026-11-30", title: "3D map freeze fix", items: ["The 3D map keeps moving while your rooms load after you leave a board", "Planets you select and camera moves you make while it loads are kept", "An open room card updates with new details, or closes if its room is gone"] },
@@ -1487,6 +1522,7 @@ async function doRedo() {
 // realtime connection status, with backoff resubscribe
 let reconnectT = 0, reconnectTries = 0;
 function onConnStatus(status) {
+  liveSince = status === "SUBSCRIBED" ? Date.now() : Infinity;   // after a gap, the next refresh is a full one
   if (status === "SUBSCRIBED") { realtimeDown = false; reconnectTries = 0; clearTimeout(reconnectT); updateConn(); flushOutbox(); }
   else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) { realtimeDown = true; updateConn(); scheduleResub(); }
 }
@@ -1663,7 +1699,7 @@ async function loadPlanets() {
   if (planetsTried) return;
   planetsTried = true;
   try {
-    const { createPlanetView } = await import("./planets.js?v=90");
+    const { createPlanetView } = await import("./planets.js?v=91");
     setPlanets(createPlanetView({
       canvas: freshPlanetCanvas(),
       isVisible: () => !!planets3d && !$("#menu").hidden,
@@ -2533,9 +2569,10 @@ function onResume(force = false) {
   if (!state.board || document.visibilityState !== "visible") return;
   if (!force && Date.now() - lastResume < 3000) return;
   lastResume = Date.now();
-  if (hiddenAt && Date.now() - hiddenAt > 20000 && !state.churchPaused) api.subscribe(state.board.id, boardHandlers());
+  const away = !!hiddenAt && Date.now() - hiddenAt > 20000;
+  if (away && !state.churchPaused) api.subscribe(state.board.id, boardHandlers());
   hiddenAt = 0;
-  resync().catch(() => {});
+  resync(away).catch(() => {});
   refreshMembers().catch(() => {});
   refreshQuestionDot();
   loadChats(); loadBgRequests();
@@ -2553,8 +2590,11 @@ async function openBoard(board) {
   markRoomOpened(board.id);
   show("#boardScreen");
   const sk = $("#boardSkeleton"); if (sk) sk.hidden = false;
+  const left = () => state.board?.id !== board.id;   // went back, or opened another room, while this one was loading
   await refreshMembers();
-  await resync();
+  if (left()) return;
+  await resync(true);
+  if (left()) return;
   initView();
   if (sk) sk.hidden = true;
   applyBackground();
@@ -2578,7 +2618,7 @@ async function openBoard(board) {
     tickNotes();
     expireCursors();
     if (document.visibilityState === "visible" && ++n % 4 === 0) api.touchSeen(state.board.id);
-    if (document.visibilityState === "visible") { resync().catch(() => {}); refreshReads(); }
+    if (document.visibilityState === "visible") { refreshBoard().catch(() => {}); refreshReads(); }
     flushOutbox();
   }, 30000);
   renderHistBar();
@@ -2586,35 +2626,108 @@ async function openBoard(board) {
   flushOutbox();
 }
 
-async function resync() {
-  if (!state.board) return;
-  const rows = await api.listNotes(state.board.id);
+// Loading a big board takes a few requests, and things can change before the last one arrives.
+// While it loads, `loading` keeps track of those changes, so older rows can't undo them.
+let loading = null;          // { boardId, again, abort, ids, reactions, replies, promise }
+let lastLoad = null;         // { boardId, at, big }: the last full load that finished, and when it started
+let liveSince = Infinity;    // when live updates last connected (Infinity while they're off)
+let lastBatch = 0;           // when a load last started or finished a batch
+const BIG_BOARD_REFRESH = 5 * 60 * 1000;
+
+// Loads everything on the board. If it's already loading, it runs once more afterwards, to catch later changes.
+// Requests can hang, like when a phone sleeps. So `restart`, or 45 seconds with no batch, starts a new load instead.
+// The old one is cancelled, because browsers can make the new requests wait behind the same stuck ones.
+function resync(restart = false) {
+  const boardId = state.board?.id;
+  if (!boardId) return Promise.resolve();
+  if (loading?.boardId === boardId && !restart && Date.now() - lastBatch < 45000) { loading.again = true; return loading.promise; }
+  cancelLoading();
+  const job = { boardId, again: false, abort: new AbortController() };
+  loading = job; lastBatch = Date.now();
+  const replaced = () => loading !== job && loading?.boardId === boardId;
+  job.promise = (async () => {
+    try {
+      do { job.again = false; await loadBoard(job); } while (job.again && stillLoading(job));
+    } catch (e) { if (loading === job) throw e; }   // a cancelled load isn't a problem
+    finally { if (loading === job) loading = null; }
+    if (replaced()) return loading.promise;   // finished when the newer load has
+  })();
+  return job.promise;
+}
+function cancelLoading() { const old = loading; loading = null; old?.abort.abort(); }
+const stillLoading = (job) => loading === job && state.board?.id === job.boardId;   // false once you've left or switched rooms
+
+async function loadBoard(job) {
+  const at = Date.now(), had = [...state.notes.keys()];
+  Object.assign(job, { ids: new Set(), reactions: [], replies: [] });
+  const rows = await api.listNotes(job.boardId, job.abort.signal);
+  if (!stillLoading(job)) return;
+  // only notes that were here before loading started can have been deleted
   const ids = new Set(rows.map((r) => r.id));
-  for (const id of [...state.notes.keys()]) if (!ids.has(id) && !state.notes.get(id)?._pending) removeNoteEl(id);
+  for (const id of had) if (!ids.has(id) && !job.ids.has(id) && state.notes.has(id) && !state.notes.get(id)._pending) removeNoteEl(id);
   await loadUrls(rows);
-  await loadExtras();
-  for (const r of rows) upsertNote(r);
+  if (!stillLoading(job)) return;
+  const most = await loadExtras(job);
+  if (!stillLoading(job)) return;
+  for (const r of rows) if (!job.ids.has(r.id)) upsertNote(r);
+  if (most != null) lastLoad = { boardId: job.boardId, at, big: Math.max(rows.length, most) > PAGE_ROWS };
   updateEmpty();
   markPartnerSeen();
 }
 
-async function loadExtras() {
+// Runs every 30 seconds. A big board would use a lot of data if it all loaded again each time, so while live
+// updates are working, it only fully reloads every 5 minutes. Scheduled notes don't arrive as live updates
+// when they become due, so those are still checked every time.
+function refreshBoard() {
+  const last = lastLoad;
+  const canWait = last?.boardId === state.board?.id && last.big && last.at >= liveSince && Date.now() - last.at < BIG_BOARD_REFRESH;
+  return canWait ? showDueNotes(last) : resync();
+}
+async function showDueNotes(last) {
+  const { boardId } = last;
+  const rows = await api.listScheduledSince(boardId, new Date(last.at - BIG_BOARD_REFRESH).toISOString());   // looks back a bit further, in case this device's clock is off
+  if (state.board?.id !== boardId || lastLoad !== last) return;
+  for (const r of rows) if (!state.notes.has(r.id)) upsertNote(r);
+}
+
+// Returns the length of the longest list, or null if something couldn't load.
+async function loadExtras(job) {
+  let most = 0, ok = true;
   try {
-    const strokes = await api.listStrokes(state.board.id);
+    const strokes = await api.listStrokes(job.boardId, job.abort.signal);
+    if (!stillLoading(job)) return null;
+    most = strokes.length;
     // add-only: never remove lines on a timer. Real deletes arrive as realtime DELETE events.
-    for (const s of strokes) addInk(s);
-  } catch { /* strokes arrive with the v4 upgrade */ }
+    for (const s of strokes) if (!job.ids.has(s.id)) addInk(s);
+  } catch { ok = false; /* strokes arrive with the v4 upgrade */ }
   try {
-    const [rs, reps, pings] = await Promise.all([api.listReactions(state.board.id), api.listReplies(state.board.id), api.listPings(state.board.id)]);
+    const [rs, reps, pings] = await Promise.all([api.listReactions(job.boardId, job.abort.signal), api.listReplies(job.boardId, job.abort.signal), api.listPings(job.boardId, job.abort.signal)]);
+    if (!stillLoading(job)) return null;
+    most = Math.max(most, rs.length, reps.length);
     state.reactions = groupBy(rs, "note_id");
     state.replies = groupBy(reps, "note_id");
+    // put back anything that changed while those were loading
+    for (const [row, deleted] of job.reactions) setReaction(row, deleted);
+    for (const row of job.replies) {
+      const list = state.replies.get(row.note_id) || [];
+      if (!list.some((r) => r.id === row.id)) state.replies.set(row.note_id, [...list, row]);
+    }
     state.pings = pings;
     state.v2 = true;
     renderChips();
   } catch (e) {
-    if (state.v2) console.warn("v2 tables not ready", e.message);
-    state.v2 = false;
+    if (!stillLoading(job)) return null;
+    ok = false;
+    if (!(state.v2 && isNetworkError(e))) {   // a dropped connection doesn't mean the database needs an upgrade
+      if (state.v2) console.warn("v2 tables not ready", e.message);
+      state.v2 = false;
+    }
   }
+  return ok ? most : null;
+}
+function setReaction(row, deleted) {
+  const others = (state.reactions.get(row.note_id) || []).filter((r) => r.user_id !== row.user_id || r.emoji !== row.emoji);
+  state.reactions.set(row.note_id, deleted ? others : [...others, row]);
 }
 
 function groupBy(rows, key) {
@@ -2634,9 +2747,13 @@ async function ensureAvatars(members) {
   try { const urls = await api.mediaUrls(paths); Object.assign(state.urls, urls); } catch { /* ignore */ }
 }
 async function refreshMembers() {
-  if (!state.board) return;
-  state.members = await api.members(state.board.id);
-  await ensureAvatars(state.members);
+  const boardId = state.board?.id;
+  if (!boardId) return;
+  const members = await api.members(boardId);
+  if (state.board?.id !== boardId) return;
+  state.members = members;
+  await ensureAvatars(members);
+  if (state.board?.id !== boardId) return;
   if (state.me && !state.members.some((m) => m.id === state.me.id)) {
     if (leaving) return;
     // Not in the member list. First make sure we're still signed in: a signed-out app sees no members at all.
@@ -3599,8 +3716,8 @@ function drawInk(row, live_ = false) {
   el.classList.toggle("live", live_);
 }
 
-function addInk(row) { state.strokes.set(row.id, row); drawInk(row); }
-function removeInk(id) { state.strokes.delete(id); inkPathEl(id)?.remove(); }
+function addInk(row) { loading?.ids?.add(row.id); state.strokes.set(row.id, row); drawInk(row); }
+function removeInk(id) { loading?.ids?.add(id); state.strokes.delete(id); inkPathEl(id)?.remove(); }
 
 function onStrokeEvent(row, deleted) {
   if (deleted) { if (sel?.id === row.id) deselect(); return removeInk(row.id); }
@@ -3921,6 +4038,7 @@ function placeNote(el, n) {
 }
 
 async function upsertNote(n, fromRealtime = false) {
+  loading?.ids?.add(n.id);
   const existed = state.notes.has(n.id);
   const prev = state.notes.get(n.id);
   state.notes.set(n.id, { ...prev, ...n });
@@ -3948,6 +4066,7 @@ async function upsertNote(n, fromRealtime = false) {
 }
 
 function removeNoteEl(id) {
+  loading?.ids?.add(id);
   if (sel?.id === id) deselect();
   state.notes.delete(id);
   noteEl(id)?.remove();
@@ -4323,11 +4442,13 @@ async function toggleReaction(emoji) {
   try {
     if (mine) {
       state.reactions.set(n.id, list.filter((r) => r !== mine));
+      loading?.reactions?.push([mine, true]);
       renderReactRow(); redecorate(n.id);
       await api.removeReaction(n.id, emoji);
     } else {
       const r = { note_id: n.id, board_id: state.board.id, user_id: state.me.id, emoji };
       state.reactions.set(n.id, [...list, r]);
+      loading?.reactions?.push([r, false]);
       renderReactRow(); redecorate(n.id);
       rain(emoji, 6);
       await api.addReaction(r);
@@ -4335,12 +4456,14 @@ async function toggleReaction(emoji) {
     }
   } catch (e) {
     console.warn(e);
+    loading?.reactions?.push([mine || { note_id: n.id, user_id: state.me.id, emoji }, !mine]);
     state.reactions.set(n.id, list); renderReactRow(); redecorate(n.id);
     state.v2 ? toast("Couldn't save that reaction") : needsUpgrade();
   }
 }
 
 function onReactionEvent(row, deleted) {
+  loading?.reactions?.push([row, deleted]);
   const list = state.reactions.get(row.note_id) || [];
   const same = (r) => r.user_id === row.user_id && r.emoji === row.emoji;
   if (deleted) state.reactions.set(row.note_id, list.filter((r) => !same(r)));
@@ -4383,6 +4506,7 @@ async function sendReply() {
 }
 
 function onReplyEvent(row) {
+  loading?.replies?.push(row);
   const list = state.replies.get(row.note_id) || [];
   if (list.some((r) => r.id === row.id)) return;
   state.replies.set(row.note_id, [...list, row]);
@@ -5101,6 +5225,7 @@ function clearBoardDom() {
 let leaving = false;
 function resetBoardState() {
   clearInterval(ticker);
+  cancelLoading();
   state.board = null; state.members = [];
   state.notes.clear(); state.reactions = new Map(); state.replies = new Map(); state.pings = []; state.presence = {};
   clearBoardDom(); $("#memberChips").innerHTML = "";

@@ -1,6 +1,14 @@
 Pinned update log
 Newest first. Same entries as UPDATE_LOG in pinned/app.js.
 
+soy-v91 | 2026-11-30 | Big boards load fully
+- Boards with more than 1,000 notes, pen strokes, replies or reactions now load completely
+- Top-layer notes on big boards no longer disappear when the board refreshes
+- Notes and lines that are added, moved or deleted while a board is loading stay that way
+- Leaving a room while it's loading can't mix up its notes or live updates with another room's
+- Big boards use less data: live changes still arrive straight away, and the full refresh runs every 5 minutes instead of every 30 seconds
+- Board exports include every note and reply
+
 soy-v90 | 2026-11-30 | A livelier solar system
 - The map buttons are now in one menu at the top right: New room, Join room, Edit rooms, Unfocus, Comet paths, Asteroid faces and Music
 - Planets follow real oval orbits with the sun off-centre. They move faster near the sun, and outer planets take longer to go round
