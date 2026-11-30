@@ -1,0 +1,32 @@
+Pinned: ideas for later
+Nothing in this file has been built yet.
+
+
+1. Notes on comets, asteroids and satellites
+   Saved: 2026-11-30
+
+   The idea
+   - Put a note on a comet, asteroid or satellite on the room map.
+   - @ certain people by name in the note.
+   - Each person you @ gets a ping, as a message or a note.
+   - People can open the note and read it.
+
+   To decide before building
+   - Who can read a note: only the people you @, everyone in a room you share, or everyone who can see the map?
+   - Who you can @: only people you share a room with?
+   - How the ping arrives: a message, a note on a board, a phone notification, or a mix?
+   - How people find a note: for example, a glow or badge on the object, and a "take me there" button on the ping.
+     Comets can be far off-screen for minutes, so people need another way to reach the note.
+   - What each note stays attached to: the comets, asteroids and satellites are made separately on each device, and
+     the asteroids are random on each visit. Each one needs a permanent ID, so everyone sees the note on the same one.
+     To see it in the same place too, everyone's map needs to use the same clock and orbits.
+   - How long notes last, and who can edit or delete them.
+   - Limits: note length, how many notes each object can hold, and how often someone can be pinged.
+   - Muting: use the existing notification settings, or add a new one for these pings?
+   - The 2D map has no comets, asteroids or satellites, so it needs another way to show these notes, such as a list.
+
+   Likely work
+   - Supabase: a table for the notes and one for the people mentioned. Database rules must control who can read,
+     write and delete them, because hiding a note in the app isn't enough to keep it private.
+   - The existing notify function: send the pings, and check on the server who is allowed to ping whom.
+   - The map: tap an object to read or write a note, with an @ name picker. Make it work with a keyboard too.

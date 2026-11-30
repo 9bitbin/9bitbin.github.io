@@ -1,7 +1,7 @@
 import { haversine, bearing, compassOf, fmtDist, fmtAcc, buildMapModel } from "./map.js";
 // Pinned: shared sticky-note board for two
 import { CONFIG } from "./config.js";
-import { openChurch } from "./church.js?v=89";   // bump with index.html's ?v=
+import { openChurch } from "./church.js?v=90";   // bump with index.html's ?v=
 
 // ---------------------------------------------------------------- constants
 const BOARD_W = 420;                 // virtual board width (same on every phone)
@@ -61,7 +61,7 @@ const QUESTIONS = [
 
 const $ = (s) => document.querySelector(s);
 // ---- Batch A: small platform helpers ----
-const APP_VERSION = "soy-v89";
+const APP_VERSION = "soy-v90";
 
 const prefersReducedMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
@@ -1297,6 +1297,7 @@ function renderFeelSwitches() {
 // ---- Update log and credits (Settings, About) ----
 // RULE: every release adds one entry at the TOP of UPDATE_LOG. Its `v` must match APP_VERSION and the sw.js CACHE name.
 const UPDATE_LOG = [
+  { v: "soy-v90", date: "2026-11-30", title: "A livelier solar system", items: ["The map buttons are now in one menu at the top right: New room, Join room, Edit rooms, Unfocus, Comet paths, Asteroid faces and Music", "Planets follow real oval orbits with the sun off-centre. They move faster near the sun, and outer planets take longer to go round", "Three comets with glowing dust trails and gas tails swing past the sun on long orbits. Turn on Comet paths to see their routes", "Four little satellites circle your planets, and asteroids drift past the last orbit. Turn on Asteroid faces to make them smile", "14 galaxies are spread around the sky, and each one slowly spins", "The menu remembers your Comet paths, Asteroid faces and Music choices on this device", "In edit mode, the × no longer covers room names", "Reduce Motion and the calm setting keep everything in space still"] },
   { v: "soy-v89", date: "2026-11-30", title: "New rooms on the map", items: ["+ New room keeps you on the map and forms your room's planet. Tap the planet to zoom in and open the room", "Join room opens a see-through panel that fizzles in over the map. It joins when the code is complete, and you can paste an invite link", "Wrong codes and locked or full rooms are explained in the panel, so you can fix the code or try again", "Invite links open the same panel with the code filled in. Press Join to enter the room", "Reduce Motion and the calm setting skip both animations", "The 3D map has a new sky: fainter white stars, galaxies in new places each visit, and more varied shooting stars"] },
   { v: "soy-v88", date: "2026-11-30", title: "3D map freeze fix", items: ["The 3D map keeps moving while your rooms load after you leave a board", "Planets you select and camera moves you make while it loads are kept", "An open room card updates with new details, or closes if its room is gone"] },
   { v: "soy-v87", date: "2026-11-30", title: "Lost signal sign-in", items: ["The sign-in pages now start in near darkness, with a faint signal", "A planet appears and the signal gets stronger as you sign in", "New people: the color you pick becomes the planet's glow and the signal", "Reduce Motion and the calm setting keep the scene still; turning off decorations hides it", "Sign-in pages scroll properly on short screens and sideways phones", "On wide screens, the sign-in panel stays close to the planet"] },
@@ -1526,7 +1527,7 @@ let lostSessionShown = false;
 function onLostSession() {
   if (lostSessionShown) return;
   lostSessionShown = true;
-  closeJoin();
+  closeJoin(); setMapMenu(false);
   try { if (state.board) resetBoardState(); } catch { /* keep going */ }
   state.me = null;
   showLogin("You were signed out. Send yourself a new sign-in link to get back into your rooms.");
@@ -1662,14 +1663,14 @@ async function loadPlanets() {
   if (planetsTried) return;
   planetsTried = true;
   try {
-    const { createPlanetView } = await import("./planets.js?v=89");
+    const { createPlanetView } = await import("./planets.js?v=90");
     setPlanets(createPlanetView({
       canvas: freshPlanetCanvas(),
       isVisible: () => !!planets3d && !$("#menu").hidden,
       isStill: mapStill,
       labelFor: roomCardEl,
       onTap: (id) => roomCardEl(id)?.click(),
-      onFocus: (on) => { $("#planetUnfocus").hidden = !on; },
+      onFocus: (on) => { $("#planetUnfocus").disabled = !on; },
       onSlow: (on) => { $("#planetSlow").hidden = !on; },
       onFormed: planetFormed,
       onLost: () => { setPlanets(null); closePlanetCard(); if (!$("#menu").hidden) renderRooms(); },
@@ -1685,7 +1686,44 @@ function freshPlanetCanvas() {
 function setPlanets(view) {
   planets3d = view;
   $("#menu").classList.toggle("planets-3d", !!view);
-  if (!view) { $("#planetUnfocus").hidden = true; $("#planetSlow").hidden = true; for (const id of [...formingRooms]) planetFormed(id); }
+  if (view) { view.showPaths(mapSwitch("paths")); view.showFaces(mapSwitch("faces")); }
+  else { $("#planetUnfocus").disabled = true; $("#planetSlow").hidden = true; for (const id of [...formingRooms]) planetFormed(id); }
+}
+// the map menu (top right)
+const mapSwitch = (name) => ls.get(`pinned.map.${name}`, false) === true;   // comet paths and asteroid faces: off until turned on
+function setMapMenu(open, refocus = false) {
+  if (open) closeJoin();
+  const btn = $("#mapMenuBtn");
+  $("#mapMenu").hidden = !open;
+  btn.setAttribute("aria-expanded", String(open)); btn.setAttribute("aria-label", open ? "Close menu" : "Menu");
+  if (!open && refocus) btn.focus({ preventScroll: true });
+}
+function wireMapMenu() {
+  const menu = $("#mapMenu"), btn = $("#mapMenuBtn");
+  btn.onclick = () => setMapMenu(menu.hidden);
+  const outside = (e) => { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) setMapMenu(false); };
+  document.addEventListener("pointerdown", outside, true);
+  document.addEventListener("focusin", outside);
+  // actions close the menu first
+  const action = (id, run) => { $(id).onclick = () => { setMapMenu(false, true); run(); }; };
+  action("#menuNew", newRoom);
+  action("#menuJoin", () => openJoin());
+  action("#menuEdit", () => { roomsState.edit = !roomsState.edit; closePlanetCard(); renderRooms(); });
+  action("#planetUnfocus", () => { closePlanetCard(); if (planets3d) planets3d.home(); });
+  // switches leave it open, so you can change a few at once
+  const flip = (id, isOn, set) => {
+    const show = () => $(id).setAttribute("aria-checked", String(isOn()));
+    $(id).onclick = () => { set(!isOn()); show(); };
+    show();
+  };
+  flip("#menuPaths", () => mapSwitch("paths"), (on) => { ls.set("pinned.map.paths", on); if (planets3d) planets3d.showPaths(on); });
+  flip("#menuFaces", () => mapSwitch("faces"), (on) => { ls.set("pinned.map.faces", on); if (planets3d) planets3d.showFaces(on); });
+  const musicIcon = () => { $("#menuMusic .mi").textContent = menuMusicOn ? "🎵" : "🔇"; };
+  flip("#menuMusic", () => menuMusicOn, (on) => {
+    menuMusicOn = on; ls.set("pinned.menu.music", on); musicIcon();
+    if (on) menuMusicStart(); else stopMenuMusic();
+  });
+  musicIcon();
 }
 const peopleIn = (r) => (r.member ? r.members : r.member_count) || 0;
 const roomCardEl = (id) => document.querySelector(`#roomGrid .room[data-id="${CSS.escape(id)}"]`);
@@ -1828,20 +1866,21 @@ function renderRooms() {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip-btn";
     b.textContent = `Show ${roomTitle(r)}`; b.onclick = () => showRoom(r.id); list.appendChild(b);
   }
-  $("#menuEdit").setAttribute("aria-pressed", String(roomsState.edit));
+  $("#menuEdit .mt").textContent = roomsState.edit ? "Done editing" : "Edit rooms";
+  $("#menuEdit .mi").textContent = roomsState.edit ? "✅" : "✏️";
   $("#menu").classList.toggle("editing", roomsState.edit);
   syncNewButton();
   startOrbits();
 }
 function renderMenuHint(shown = document.querySelectorAll("#roomGrid .room").length) {
   $("#menuHint").textContent = roomsState.edit
-    ? "Tap × to hide a board. Nothing is deleted."
+    ? "Tap × to hide a board. Nothing is deleted. To finish, open the menu and tap Done editing."
     : roomsState.note ? roomsState.note
     : shown ? (planets3d ? "Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to move · tap a planet" : "Drag to look around. Tap a planet to jump in.")
-    : roomsState.list.length ? "Every board is hidden. Show one below." : "No rooms yet. Make one with + New, or join one with a code.";
+    : roomsState.list.length ? "Every board is hidden. Show one below." : "No rooms yet. Open the menu to make a room or join one.";
 }
 const syncNewButton = () => { $("#menuNew").disabled = !roomsState.ready || roomsState.creating || !!roomsState.newId || join.busy; };
-// "+ New room": stay on the map and form the room's planet. Tapping the planet opens its card, like any other room.
+// "New room" in the menu: stay on the map and form the room's planet. Tapping the planet opens its card, like any other room.
 async function newRoom() {
   if ($("#menuNew").disabled) return;
   closeJoin(); closePlanetCard();
@@ -2371,10 +2410,9 @@ function setJoinCode(code) {
   $("#joinBar").style.transform = `scaleX(${code.length / 8})`;
 }
 function openJoin(invite = "") {
-  if (join.open || $("#menu").hidden) return false;
-  closePlanetCard();
+  if (join.open || join.busy || $("#menu").hidden) return false;
+  setMapMenu(false); closePlanetCard();
   join.open = true; join.tried = "";
-  $("#menuJoin").setAttribute("aria-expanded", "true");
   setJoinCode(invite);
   const ready = invite.length === 8;
   $("#joinGo").hidden = !ready;
@@ -2386,8 +2424,7 @@ function openJoin(invite = "") {
 function closeJoin() {
   if (!join.open || join.busy) return Promise.resolve();
   join.open = false;
-  $("#menuJoin").setAttribute("aria-expanded", "false");
-  if ($("#joinPanel").contains(document.activeElement)) $("#menuJoin").focus({ preventScroll: true });
+  if ($("#joinPanel").contains(document.activeElement)) $("#mapMenuBtn").focus({ preventScroll: true });
   return joinFizzle(false);
 }
 function onJoinInput() {
@@ -2405,7 +2442,7 @@ function onJoinInput() {
 async function joinWithCode() {
   const code = cleanCode($("#joinCode").value);
   if (!join.open || join.busy || code.length < 8) return;
-  const lock = (on) => { join.busy = on; $("#joinCode").readOnly = on; for (const id of ["joinGo", "joinClose", "menuJoin"]) $("#" + id).disabled = on; syncNewButton(); };
+  const lock = (on) => { join.busy = on; $("#joinCode").readOnly = on; for (const id of ["joinGo", "joinClose", "menuJoin", "mapMenuBtn"]) $("#" + id).disabled = on; syncNewButton(); };
   let timer;
   lock(true); join.tried = code;
   joinStatus("busy", "Joining…");
@@ -6363,7 +6400,7 @@ function wireStatic() {
   $("#joinCode").addEventListener("keydown", (e) => { if (e.key === "Enter") joinWithCode(); });
   $("#joinGo").onclick = joinWithCode;
   $("#joinClose").onclick = closeJoin;
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeJoin(); });
+  document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if ($("#mapMenu").hidden) closeJoin(); else setMapMenu(false, true); });
 
   // composer
   $("#fab").onclick = openComposer;
@@ -6463,7 +6500,6 @@ function wireStatic() {
   $("#peekJoin").onclick = joinPeek; $("#peekDelete").onclick = deletePeek; $("#peekClose").onclick = closeRoomPeek; $("#roomPeekBackdrop").onclick = closeRoomPeek;
   $("#planetOpen").onclick = () => { const r = planetRoom; if (r) { closePlanetCard(); openRoom(r); } };
   $("#planetDelete").onclick = deletePlanetRoom; $("#planetClose").onclick = closePlanetCard;
-  $("#planetUnfocus").onclick = () => { closePlanetCard(); if (planets3d) planets3d.home(); };
   $("#rsSaveName").onclick = () => {
     const name = $("#rsName").value.trim().slice(0, ROOM_NAME_MAX);
     if (!name) return toast("Type a room name first");
@@ -6544,15 +6580,7 @@ function wireStatic() {
   $("#toolDraw").onclick = () => setInkMode(!inkMode);
   $("#bDone").onclick = () => setInkMode(false);
   $("#openRooms").onclick = openRoomsFromBoard;
-  $("#menuEdit").onclick = () => { roomsState.edit = !roomsState.edit; renderRooms(); };
-  $("#menuJoin").onclick = () => { join.open ? closeJoin() : openJoin(); };
-  $("#menuNew").onclick = newRoom;
-  $("#menuMusic").onclick = () => {
-    menuMusicOn = !menuMusicOn; ls.set("pinned.menu.music", menuMusicOn);
-    $("#menuMusic").setAttribute("aria-pressed", String(menuMusicOn)); $("#menuMusic").textContent = menuMusicOn ? "🎵" : "🔇";
-    if (menuMusicOn) menuMusicStart(); else stopMenuMusic();
-  };
-  $("#menuMusic").setAttribute("aria-pressed", String(menuMusicOn)); $("#menuMusic").textContent = menuMusicOn ? "🎵" : "🔇";
+  wireMapMenu();
   $("#menu").addEventListener("pointerdown", () => { if (menuMusicOn) menuMusicStart(); }, { passive: true });
   buildTools({ pens: $("#bPens"), sizes: $("#bSizes"), eraser: $("#bEraser"), undo: $("#bUndo"), clear: $("#bClear") }, inkTool, { onUndo: inkUndo, onClear: () => {}, slider: true });
   $("#bBrushPen").onclick = () => { inkTool.brush = "pen"; setBoardTool("draw"); };
