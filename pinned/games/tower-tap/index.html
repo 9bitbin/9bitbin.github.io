@@ -8,13 +8,17 @@
    Tower Tap (formerly Stack 3D). A 3D stacking game built with Three.js.
    A block slides back and forth above a tower. Tap (or press Space) to drop it.
    If it lands on the block below, the overlap stays and the rest is cut off and falls away.
-   The tower gets narrower the more misses you cut. Each block placed adds 1 to your score.
-   The game ends when a block misses the tower completely or becomes too thin.
+   Each block placed adds 1 to your score. The game ends when a block misses the tower
+   completely or becomes too thin.
+   Two ways to play:
+   - Solo (from the Games list): scores go to the app.
+   - Friend match (opened with ?match=ID inside the app): you and a friend stack at the same
+     time. Your friend's tower shows as a faint ghost beside yours. Only the tower's shape
+     and the moving block's position are shared. Each score is sent once.
    Controls: tap the screen or press Space.
-   Single player. Needs ../shared/vendor/three.module.js (the Three.js library).
+   Needs ../shared/vendor/three.module.js (the Three.js library).
   ================================================================
 -->
-
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tower Tap</title>
@@ -33,7 +37,7 @@
 <div id="msg">Tap or press space to drop the block. Land it on the stack.</div>
 <script type="module">
 import * as THREE from 'three';
-
+const online = new URLSearchParams(location.search).has('match') && window.parent !== window;
 const W = 3.2, H = 0.4, SPEED0 = 2.2;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d1020);
@@ -45,30 +49,56 @@ renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x223355, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(4, 10, 6); scene.add(sun);
-
 const palette = (i) => new THREE.Color().setHSL((i * 0.07) % 1, 0.7, 0.6);
 const mats = [];
 const colorOf = (i) => { if (!mats[i]) mats[i] = new THREE.MeshStandardMaterial({ color: palette(i), roughness: 0.4 }); return mats[i]; };
 const base = new THREE.Mesh(new THREE.BoxGeometry(W, H, W), colorOf(0));
 base.position.y = H / 2; scene.add(base);
-
 let stack = [];           // placed blocks: { mesh, x, z, w, d }
 let moving = null;        // current block
 let dir = 1, t = 0, over = false, reported = false;
+let playing = !online;    // a friend match starts after the countdown
+let started = false;
 let fallers = [];
 const scoreEl = document.getElementById('score');
 const msgEl = document.getElementById('msg');
 let width = W, depth = W, top = H;
 let speed = SPEED0;
 
+// ---- the friend's tower, drawn as a faint ghost beside yours ----
+const ghostMat = new THREE.MeshStandardMaterial({ color: 0xff8fb1, transparent: true, opacity: 0.3, roughness: 0.5, depthWrite: false });
+const ghostGroup = new THREE.Group(); ghostGroup.position.x = 4.5; scene.add(ghostGroup);
+let ghostMv = null;
+function clearGhost() {
+  for (const c of ghostGroup.children) c.geometry.dispose();
+  ghostGroup.clear(); ghostMv = null;
+}
+function onGhost(m) {
+  if (m.k === 'stack') {
+    clearGhost();
+    for (const [x, y, z, w, d] of m.blocks) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), ghostMat);
+      mesh.position.set(x, y, z); ghostGroup.add(mesh);
+    }
+  } else if (m.k === 'mv') {
+    const [x, y, z, w, d] = m.mv;
+    if (!ghostMv) { ghostMv = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), ghostMat); ghostGroup.add(ghostMv); }
+    else { ghostMv.geometry.dispose(); ghostMv.geometry = new THREE.BoxGeometry(w, H, d); }
+    ghostMv.position.set(x, y, z);
+  }
+}
+const snap = (mesh) => { const p = mesh.geometry.parameters; return [mesh.position.x, mesh.position.y, mesh.position.z, p.width, p.depth]; };
+
+function send(msg) {
+  if (window.parent === window) return;
+  try { window.parent.postMessage({ pinned: 1, ...msg }, location.origin); } catch (e) {}
+}
 function report(score) {
   if (window.parent === window) return;
   try { window.parent.postMessage({ pinned: 1, t: 'over', score }, location.origin); } catch (e) {}
 }
-
 function spawn() {
   const axis = stack.length % 2 === 0 ? 'x' : 'z';
-  const size = axis === 'x' ? width : depth;
   const geo = new THREE.BoxGeometry(axis === 'x' ? width : depth, H, axis === 'x' ? depth : width);
   const mesh = new THREE.Mesh(geo, colorOf(stack.length + 1));
   const offset = -3 * (1 + stack.length * 0.02);
@@ -76,9 +106,8 @@ function spawn() {
   scene.add(mesh);
   moving = { mesh, axis, pos: offset };
 }
-
 function drop() {
-  if (over || !moving) return;
+  if (over || !moving || !playing) return;
   const prev = stack.at(-1);
   const px = prev ? prev.x : 0, pz = prev ? prev.z : 0;
   const { mesh, axis } = moving;
@@ -90,7 +119,6 @@ function drop() {
     fallers.push(mesh);
     return endGame();
   }
-  const left = Math.max(cur, ref) - overlap / 2; // unused in the calc below, keep for clarity
   const newCenter = (cur + ref) / 2;
   if (axis === 'x') { mesh.position.x = newCenter; width = overlap; }
   else { mesh.position.z = newCenter; depth = overlap; }
@@ -114,25 +142,64 @@ function drop() {
   camTarget = top;
   spawn();
 }
-
 let camTarget = 0;
 function endGame() {
   over = true;
+  const score = stack.length * 10;
   msgEl.textContent = `Stacked ${stack.length} blocks. Game over.`;
-  if (!reported) { reported = true; report(stack.length * 10); }
+  if (!reported) {
+    reported = true;
+    if (online) { send({ t: 'move', move: { kind: 'score', score } }); msgEl.textContent += ' Waiting for your friend to finish…'; }
+    else report(score);
+  }
 }
-
+// friend match: state from the app
+function countdown(done) {
+  let n = 3;
+  const tick = () => {
+    if (n > 0) { msgEl.textContent = `Get ready… ${n}`; n--; setTimeout(tick, 800); }
+    else done();
+  };
+  tick();
+}
+addEventListener('message', (e) => {
+  if (!online || e.origin !== location.origin || e.source !== window.parent) return;
+  const d = e.data;
+  if (!d || d.pinned !== 1) return;
+  if (d.t === 'ghost') return onGhost(d.msg);
+  if (d.t !== 'state') return;
+  if (d.status === 'over') {
+    const sc = (d.board && d.board.scores) || {}, theirs = d.me === 'R' ? 'Y' : 'R';
+    msgEl.textContent = (d.winner === 'draw' ? 'A tie! ' : d.winner === d.me ? 'You win! ' : 'Your friend wins. ') + `Friend: ${sc[theirs] ?? 0}`;
+    return;
+  }
+  if (d.status === 'invited') {
+    msgEl.textContent = d.me === 'R' ? 'Waiting for your friend to accept…' : 'Accept the match to start.';
+    return;
+  }
+  if (d.status === 'active' && !started) {
+    started = true;
+    countdown(() => { playing = true; msgEl.textContent = 'Tap or press space to drop the block.'; });
+  }
+});
 addEventListener('pointerdown', drop);
 addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); drop(); } });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-
-let last = performance.now(), camY = 1.5;
+let last = performance.now(), camY = 1.5, lastMv = 0, lastStack = -1;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (moving && !over) {
+  if (moving && !over && playing) {
     moving.pos += dir * speed * dt;
     if (Math.abs(moving.pos) > 3.2) dir = -dir;
     if (moving.axis === 'x') moving.mesh.position.x = moving.pos; else moving.mesh.position.z = moving.pos;
+  }
+  if (online && playing) {
+    // the tower is sent when a block lands; the moving block about 6 times a second
+    if (stack.length !== lastStack) {
+      lastStack = stack.length;
+      send({ t: 'ghost', msg: { k: 'stack', blocks: [snap(base), ...stack.map((s) => snap(s.mesh))] } });
+    }
+    if (moving && !over && now - lastMv > 160) { lastMv = now; send({ t: 'ghost', msg: { k: 'mv', mv: snap(moving.mesh) } }); }
   }
   fallers.forEach((f) => { f.position.y -= 6 * dt; f.rotation.x += dt; });
   camY += ((camTarget + 2) - camY) * 0.05;
@@ -142,6 +209,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 spawn();
+if (online) send({ t: 'ready' });
 </script>
 </body>
 </html>

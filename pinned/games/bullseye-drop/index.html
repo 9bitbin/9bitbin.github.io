@@ -11,12 +11,14 @@
    You get 10 drops. Landing spots score:
      bullseye (very centre) 10 points, ring 5, edge 2, miss 0.
    Hitting bullseyes in a row builds a streak that gives a bonus.
-   The swing and the target get faster as you go.
+   Two ways to play:
+   - Solo (from the Games list): best score saved on this device. Scores go to the app.
+   - Friend match (opened with ?match=ID inside the app): you and a friend play the same
+     course at the same time. Your friend's swinging pin and target show as a faint ghost.
+     Only the aim position and each landing result are shared. Each score is sent once.
    Controls: tap, click or press Space.
-   Single player. Best score is saved on this device.
   ================================================================
 -->
-
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Bullseye Drop</title>
@@ -55,6 +57,12 @@
     <button id="startBtn">Start</button>
   </div>
 </div>
+<div class="panel" id="countPanel" hidden>
+  <div class="card">
+    <h1 id="countNum">3</h1>
+    <p class="muted" id="countSub">Get ready</p>
+  </div>
+</div>
 <div class="panel" id="overPanel" hidden>
   <div class="card">
     <h1>Nice dropping!</h1>
@@ -67,6 +75,7 @@
 <script>
 (() => {
   const PB = window.PB;
+  const online = new URLSearchParams(location.search).has("match") && window.parent !== window;
   const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
   const $ = (id) => document.getElementById(id);
   let W = 400, H = 700, px = 1;
@@ -79,7 +88,6 @@
   }
   let view = { k: 1, ox: 0, oy: 0 };
   addEventListener("resize", resize); resize();
-
   // ---- sound: tiny blips, no music ----
   let ac = null;
   const beep = (f, d = .08, type = "triangle", v = .12, f2) => {
@@ -92,8 +100,7 @@
       o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + .02);
     } catch (e) { /* no sound */ }
   };
-
-  // ---- the course: same for everyone in a race ----
+  // ---- the course: the same for both players in a friend match (from the shared seed) ----
   const DROPS = 10;
   let rnd, drops = [];
   function makeCourse(seed) {
@@ -112,24 +119,26 @@
       });
     }
   }
-
   const PIVOT = { x: 200, y: 70 }, ROPE = 120, G = 2400;
   let phase = "intro";   // intro | aim | fall | result | done
   let di = 0, t = 0, rt = 0, score = 0, streak = 0, pin = null, popup = null, marks = [], shake = 0;
-
+  let started = false, lastAim = 0;
+  const ghost = { on: false, di: 0, t: 0, at: 0 };   // the friend's aim, as last received
   const targetY = () => H * 0.76;
   const cur = () => drops[Math.min(di, DROPS - 1)];
   const targetX = (d, tt) => 200 + Math.sin(tt * d.tw + d.tph) * d.tamp;
   const swingA = (d, tt) => Math.sin(tt * d.sw + d.sph) * d.samp;
-
-  function start() {
-    makeCourse(PB.race ? PB.seed : (Math.random() * 4294967296) >>> 0);
+  function send(msg) {
+    if (window.parent === window) return;
+    try { window.parent.postMessage({ pinned: 1, ...msg }, location.origin); } catch (e) {}
+  }
+  function start(seed) {
+    makeCourse(seed);
     di = 0; t = 0; score = 0; streak = 0; pin = null; popup = null; marks = []; phase = "aim";
     $("startPanel").hidden = true; $("overPanel").hidden = true;
     report(true);
   }
   function report(force) { PB.state({ d: di, y: 0, alive: phase !== "done", score }, force); }
-
   function drop() {
     if (phase !== "aim") return;
     const d = cur(), a = swingA(d, t);
@@ -137,7 +146,6 @@
     pin = { x, y, vx: 0, vy: 0, rot: a };
     phase = "fall"; beep(520, .06, "square", .05, 260);
   }
-
   function land() {
     const d = cur(), tx = targetX(d, t), off = Math.abs(pin.x - tx) / d.size;
     let pts = 0, label = "Miss";
@@ -151,27 +159,75 @@
     else { pin.miss = true; pin.vy = -380; pin.vx = (pin.x < tx ? -1 : 1) * 160; beep(180, .2, "sawtooth", .07, 90); }
     popup = { text: label + (pts ? `  +${pts}` : "") + (bonus ? `  🔥+${bonus}` : ""), t: 0, good: pts === 10 };
     phase = "result"; rt = 0;
+    if (online) { ghost.on = false; send({ t: "ghost", msg: { k: "land", di } }); }
     report(true);
   }
-
   function next() {
     di++;
     if (di >= DROPS) { finish(); return; }
     phase = "aim"; t = 0; pin = null; marks = [];
   }
-
   function finish() {
     phase = "done";
     report(true);
-    PB.send("over", { score });
     $("finalScore").textContent = score;
+    if (online) {
+      // the app keeps the score; the match ends when both players have finished
+      send({ t: "move", move: { kind: "score", score } });
+      $("finalSub").textContent = "Waiting for your friend to finish…";
+      $("againBtn").hidden = true; $("waitMsg").hidden = false;
+      $("overPanel").hidden = false;
+      return;
+    }
+    PB.send("over", { score });
     const best = Math.max(score, +(localStorage.getItem("pinned.pindrop.best") || 0));
     try { localStorage.setItem("pinned.pindrop.best", best); } catch (e) {}
-    $("finalSub").textContent = PB.race ? `out of ${DROPS} drops` : `Your best: ${best}`;
-    $("againBtn").hidden = PB.race; $("waitMsg").hidden = !PB.race;
+    $("finalSub").textContent = `Your best: ${best}`;
+    $("againBtn").hidden = false; $("waitMsg").hidden = true;
     $("overPanel").hidden = false;
   }
-
+  // ---- friend match: state from the app, and the friend's aim ----
+  function countdown(done) {
+    let n = 3;
+    $("countPanel").hidden = false; $("countSub").textContent = "Get ready";
+    const tick = () => {
+      if (n > 0) { $("countNum").textContent = n; beep(520, .1); n--; setTimeout(tick, 800); }
+      else { $("countPanel").hidden = true; done(); }
+    };
+    tick();
+  }
+  function onState(s) {
+    if (s.status === "over") {
+      const sc = (s.board && s.board.scores) || {}, theirs = s.me === "R" ? "Y" : "R";
+      $("finalScore").textContent = score;
+      $("finalSub").textContent = (s.winner === "draw" ? "A tie! " : s.winner === s.me ? "You win! " : "Your friend wins. ") + `Friend: ${sc[theirs] ?? 0}`;
+      $("waitMsg").hidden = true; $("againBtn").hidden = true;
+      $("countPanel").hidden = true; $("overPanel").hidden = false;
+      return;
+    }
+    if (s.status === "invited") {
+      $("countNum").textContent = "Waiting"; $("countSub").textContent = s.me === "R" ? "Your friend needs to accept" : "Accept the match to start";
+      $("countPanel").hidden = false;
+      return;
+    }
+    if (s.status === "active" && !started) {
+      started = true;
+      const seed = (s.board && s.board.seed) || 1;
+      countdown(() => start(seed));
+    }
+  }
+  function onGhost(m) {
+    if (m.k === "aim") { ghost.on = true; ghost.di = m.di; ghost.t = m.t; ghost.at = performance.now(); }
+  }
+  function drawGhost(ty) {
+    if (!online || !ghost.on || !drops.length || ghost.di >= DROPS) return;
+    const dG = drops[ghost.di], tg = ghost.t + (performance.now() - ghost.at) / 1000;
+    ctx.save(); ctx.globalAlpha = .35;
+    drawTarget(targetX(dG, tg), ty, dG.size);
+    const a = swingA(dG, tg), x = PIVOT.x + Math.sin(a) * ROPE, y = PIVOT.y + Math.cos(a) * ROPE;
+    drawPin(x, y, 0);
+    ctx.restore();
+  }
   // ---- input ----
   addEventListener("pointerdown", (e) => {
     if (e.target.closest("button")) return;
@@ -179,11 +235,22 @@
     if (phase === "aim") drop();
   }, { passive: false });
   addEventListener("keydown", (e) => { if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (phase === "aim") drop(); } });
-  $("startBtn").onclick = () => { beep(660, .08); start(); };
-  $("againBtn").onclick = () => { beep(660, .08); start(); };
-  if (PB.race) { $("startPanel").hidden = true; PB.on("go", start); makeCourse(PB.seed); }
-  else makeCourse(1);
-
+  $("startBtn").onclick = () => { beep(660, .08); start((Math.random() * 4294967296) >>> 0); };
+  $("againBtn").onclick = () => { beep(660, .08); start((Math.random() * 4294967296) >>> 0); };
+  addEventListener("message", (e) => {
+    if (!online || e.origin !== location.origin || e.source !== window.parent) return;
+    const d = e.data;
+    if (!d || d.pinned !== 1) return;
+    if (d.t === "state") onState(d);
+    else if (d.t === "ghost") onGhost(d.msg);
+  });
+  if (online) {
+    $("startPanel").hidden = true;
+    makeCourse(1);
+    send({ t: "ready" });
+  } else {
+    makeCourse(1);
+  }
   // ---- drawing ----
   function cork() {
     ctx.fillStyle = "#b98a5a"; ctx.fillRect(0, 0, W, H);
@@ -224,6 +291,7 @@
     const tx = phase === "intro" || phase === "done" ? 200 : targetX(d, t);
     // rail
     ctx.fillStyle = "rgba(60,35,15,.35)"; ctx.fillRect(40, ty + d.size * .62 + 10, 320, 6);
+    drawGhost(ty);
     drawTarget(tx, ty, d.size);
     for (const m of marks) if (m.i === di) drawPin(tx + m.dx, ty - 30, 0, .9);
     // swinging pin
@@ -242,6 +310,7 @@
     ctx.fillStyle = "#fff8e7"; ctx.font = "800 18px system-ui, sans-serif"; ctx.textBaseline = "middle";
     ctx.textAlign = "left"; ctx.fillText(`Drop ${Math.min(di + 1, DROPS)}/${DROPS}`, 14, 20);
     ctx.textAlign = "right"; ctx.fillText(`${score} pts${streak > 1 ? "  🔥" + streak : ""}`, W - 14, 20);
+    if (online && ghost.on && ghost.di < DROPS) { ctx.textAlign = "center"; ctx.globalAlpha = .75; ctx.fillText(`Friend: drop ${ghost.di + 1}/${DROPS}`, W / 2, 20); ctx.globalAlpha = 1; }
     if (popup) {
       const k = Math.min(1, popup.t * 4), a = Math.max(0, 1 - Math.max(0, popup.t - .7) * 2);
       ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.font = `900 ${popup.good ? 34 : 28}px system-ui, sans-serif`;
@@ -254,11 +323,13 @@
     }
     ctx.restore();
   }
-
   let last = performance.now();
   function loop(now) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
-    if (phase === "aim") t += dt;
+    if (phase === "aim") {
+      t += dt;
+      if (online && now - lastAim > 150) { lastAim = now; send({ t: "ghost", msg: { k: "aim", di, t } }); }
+    }
     if (phase === "fall") {
       t += dt; pin.vy += G * dt; pin.x += pin.vx * dt; pin.y += pin.vy * dt;
       if (pin.y + 34 >= targetY() - 4) { pin.y = targetY() - 38; land(); }

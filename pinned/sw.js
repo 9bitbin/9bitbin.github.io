@@ -1,5 +1,5 @@
 // Pinned service worker: offline shell + push notifications
-const CACHE = "soy-v92";
+const CACHE = "soy-v93";
 const BIBLE = "soy-bible-v1";
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./map.js", "./config.js", "./planets.js", "./deep-sky.js", "./orbits.js", "./space-decor.js", "./games/shared/vendor/three.module.js", "./manifest.webmanifest", "./icons/icon-192.png"];
 
