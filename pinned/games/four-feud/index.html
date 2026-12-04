@@ -5,13 +5,15 @@
   ================================================================
   Four Feud
   ================================================================
-   Four Feud (formerly Connect Four). Classic Connect Four against the computer.
-   You are red, the computer is yellow. Take turns dropping a disc into one of the 7 columns.
-   The first to line up 4 discs in a row (across, down or diagonally) wins.
+   Classic Connect Four. Two ways to play:
+   - Solo (from the Games list): you are red, the computer is yellow.
+     A win is worth 100, a draw 50, a loss 0. Scores are reported to the app.
+   - Friend match (opened with ?match=ID inside the app): two people in the same room.
+     The app keeps the real game on the server. This page only shows it and sends taps
+     to the app as {pinned:1, t:'move', col}. The app sends the board back as
+     {pinned:1, t:'state', ...}. Friend matches are not scored.
    The computer picks its moves using the rules in ../shared/lib/connect4.js.
-   Scoring: a win is worth 100, a draw 50, a loss 0. Scores add up across games in this session.
    Controls: tap a column.
-   Single player against the computer.
   ================================================================
 -->
 
@@ -23,7 +25,8 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #14121f; color: #f4eefc; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
   body { display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 10px; }
-  .top { width: min(92vw, 420px); display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .top { width: min(92vw, 420px); display: flex; justify-content: space-between; align-items: center; font-weight: 700; gap: 8px; }
+  .top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status { min-height: 1.4em; font-size: 15px; text-align: center; color: #d8cbee; }
   .board { width: min(92vw, 420px); aspect-ratio: 7 / 6; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
     background: #2a2540; border-radius: 18px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
@@ -40,25 +43,37 @@
 <script src="/assets/game-back.js?v=3" defer></script>
 </head>
 <body>
-<div class="top"><span>🔴 You</span><span id="score">Score 0</span><span>🟡 Computer</span></div>
+<div class="top"><span id="leftLabel">🔴 You</span><span id="score">Score 0</span><span id="rightLabel">🟡 Computer</span></div>
 <div class="status" id="status">Your turn. Tap a column.</div>
 <div class="board" id="board"></div>
 <button id="again" hidden>New game</button>
-<p class="hint">Get four in a row before the computer does. A win is worth 100, a draw 50.</p>
+<p class="hint" id="hint">Get four in a row before the computer does. A win is worth 100, a draw 50.</p>
 <script type="module">
-import { createBoard, drop, dropRow, winnerOf, chooseMove, legalCols } from '../shared/lib/connect4.js';
+import { createBoard, drop, dropRow, winnerOf, chooseMove } from '../shared/lib/connect4.js';
 
-let board, over, total = 0;
+// Solo (opened from the Games list) or a friend match (opened with ?match=ID inside the app)
+const online = new URLSearchParams(location.search).has('match') && window.parent !== window;
+
 const boardEl = document.getElementById('board');
 const statusEl = document.getElementById('status');
 const againBtn = document.getElementById('again');
 const scoreEl = document.getElementById('score');
+const leftEl = document.getElementById('leftLabel');
+const rightEl = document.getElementById('rightLabel');
+const hintEl = document.getElementById('hint');
 
-// Pinned: tell the board the score when a game ends (only when opened inside the app)
-function report(score) {
+let board = createBoard(), over = false, total = 0;
+let mine = null, myTurn = false;
+let names = { R: 'You', Y: 'Computer' };
+
+// talk to the Pinned app (the page that holds this game)
+function send(msg) {
   if (window.parent === window) return;
-  try { window.parent.postMessage({ pinned: 1, t: 'over', score }, location.origin); } catch (e) {}
+  try { window.parent.postMessage({ pinned: 1, ...msg }, location.origin); } catch (e) {}
 }
+
+// solo only: tell the app the score when a game ends
+function report(score) { if (!online) send({ t: 'over', score }); }
 
 function render(winCells = []) {
   boardEl.innerHTML = '';
@@ -86,6 +101,11 @@ function finish(result) {
 }
 
 function play(col) {
+  if (online) {
+    // a friend match: the app and the server decide; just send the column if it is our turn
+    if (myTurn && dropRow(board, col) >= 0) { myTurn = false; send({ t: 'move', col }); }
+    return;
+  }
   if (over || dropRow(board, col) < 0) return;
   drop(board, col, 'R');
   const res = winnerOf(board);
@@ -102,7 +122,7 @@ function play(col) {
   }, 450);
 }
 
-// cells of the four-in-a-row the computer just made (for the highlight)
+// cells of the four-in-a-row that just ended the game (for the highlight)
 function winningCells() {
   const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
   for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) {
@@ -117,12 +137,47 @@ function winningCells() {
 
 function newGame() {
   board = createBoard(); over = false;
-  againBtn.hidden = true;
+  againBtn.textContent = 'New game'; againBtn.hidden = true;
   statusEl.textContent = 'Your turn. Tap a column.';
   render();
 }
-againBtn.onclick = newGame;
-newGame();
+
+// friend match: the app sends the latest state of the match
+function applyOnline(s) {
+  board = s.board || createBoard();
+  mine = s.me || null;
+  names = { R: s.redName || 'Red', Y: s.yellowName || 'Yellow' };
+  leftEl.textContent = '🔴 ' + names.R;
+  rightEl.textContent = '🟡 ' + names.Y;
+  scoreEl.textContent = 'Friend match';
+  over = s.status === 'over';
+  myTurn = s.status === 'active' && s.turn === mine && !over;
+  render(over && s.winner && s.winner !== 'draw' ? winningCells() : []);
+  if (s.status === 'invited') statusEl.textContent = mine === 'R' ? 'Waiting for someone to accept…' : 'Accept to start the match.';
+  else if (over) statusEl.textContent = s.winner === 'draw' ? 'A draw.' : s.winner && s.winner === mine ? 'You win! 🎉' : s.winner ? names[s.winner] + ' wins.' : 'The match has ended.';
+  else if (!mine) statusEl.textContent = names[s.turn] + "'s turn.";
+  else statusEl.textContent = myTurn ? 'Your turn. Tap a column.' : names[s.turn] + "'s turn…";
+  againBtn.textContent = over ? 'Back to games' : 'Leave match';
+  againBtn.hidden = false;
+}
+
+window.addEventListener('message', (e) => {
+  if (!online || e.origin !== location.origin || e.source !== window.parent) return;
+  const d = e.data;
+  if (d && d.pinned === 1 && d.t === 'state') applyOnline(d);
+});
+
+againBtn.onclick = () => (online ? send({ t: 'leave' }) : newGame());
+
+if (online) {
+  scoreEl.textContent = 'Friend match';
+  hintEl.textContent = 'Get four in a row before your friend does.';
+  statusEl.textContent = 'Loading the match…';
+  render();
+  send({ t: 'ready' });
+} else {
+  newGame();
+}
 </script>
 </body>
 </html>
