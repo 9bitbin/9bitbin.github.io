@@ -6,16 +6,17 @@
   Box Claim
   ================================================================
    Box Claim (formerly Dots and Boxes). Classic dots-and-boxes on a 3x3 grid of boxes.
-   You and the computer take turns drawing one line between two neighbouring dots.
-   When your line closes a box, you claim it and go again. Otherwise the turn passes.
-   The player with the most boxes at the end wins. The computer chooses lines using
-   ../shared/lib/dots.js.
-   Scoring: 10 points per box you claim, plus 50 if you win.
+   Draw one line between two neighbouring dots. When your line closes a box, you claim
+   it and go again. Otherwise the turn passes. Most boxes at the end wins.
+   Two ways to play:
+   - Solo (from the Games list): against the computer, using ../shared/lib/dots.js.
+     Scoring: 10 points per box, plus 50 for a win. Scores are reported to the app.
+   - Friend match (opened with ?match=ID inside the app): the app and the server hold the
+     real game. This page sends taps as {pinned:1, t:'move', move:{kind:'line', ty, r, c}}
+     and draws the board the app sends back as {pinned:1, t:'state', ...}.
    Controls: tap the gap between two dots.
-   Single player against the computer.
   ================================================================
 -->
-
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Box Claim</title>
@@ -24,7 +25,8 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #101a24; color: #eef6ff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
   body { display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 10px; }
-  .top { width: min(94vw, 420px); display: flex; justify-content: space-between; font-weight: 700; }
+  .top { width: min(94vw, 420px); display: flex; justify-content: space-between; font-weight: 700; gap: 8px; }
+  .top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status { min-height: 1.4em; font-size: 15px; color: #bcd3ea; text-align: center; }
   svg { width: min(94vw, 420px); height: auto; touch-action: manipulation; }
   .dot { fill: #eef6ff; }
@@ -41,25 +43,30 @@
 <script src="/assets/game-back.js?v=3" data-pos="bl" defer></script>
 </head>
 <body>
-<div class="top"><span>🔵 You: <b id="mine">0</b></span><span>Computer: <b id="theirs">0</b> 🩷</span></div>
+<div class="top"><span>🔵 <i id="nameA" style="font-style:normal">You</i>: <b id="mine">0</b></span><span><i id="nameB" style="font-style:normal">Computer</i>: <b id="theirs">0</b> 🩷</span></div>
 <div class="status" id="status"></div>
 <svg id="board" viewBox="0 0 400 400" role="img" aria-label="Dots and boxes board"></svg>
 <button id="again" hidden>New game</button>
-<p class="hint">Tap the gap between two dots to draw a line. Close a box to claim it and go again. Most boxes wins.</p>
+<p class="hint" id="hint">Tap the gap between two dots to draw a line. Close a box to claim it and go again. Most boxes wins.</p>
 <script type="module">
 import { createGame, drawLine, countOf, chooseLine } from '../shared/lib/dots.js';
-
+const online = new URLSearchParams(location.search).has('match') && window.parent !== window;
 const N = 3;                 // 3 x 3 boxes
 const PAD = 40, STEP = (400 - PAD * 2) / N;
 const svg = document.getElementById('board');
-let g, busy = false;
+const statusEl = document.getElementById('status');
+const againBtn = document.getElementById('again');
+let g, busy = false, mine = null, myTurn = false;
+let names = { R: 'You', Y: 'Them' };
 
-function report(score) {
+function send(msg) {
   if (window.parent === window) return;
-  try { window.parent.postMessage({ pinned: 1, t: 'over', score }, location.origin); } catch (e) {}
+  try { window.parent.postMessage({ pinned: 1, ...msg }, location.origin); } catch (e) {}
 }
-const X = (c) => PAD + c * STEP, Y = (r) => PAD + r * STEP;
+// solo only: tell the app the score when a game ends
+function report(score) { if (!online) send({ t: 'over', score }); }
 
+const X = (c) => PAD + c * STEP, Y = (r) => PAD + r * STEP;
 function render() {
   svg.innerHTML = '';
   const ns = 'http://www.w3.org/2000/svg';
@@ -91,26 +98,27 @@ function render() {
   document.getElementById('mine').textContent = countOf(g, 'P');
   document.getElementById('theirs').textContent = countOf(g, 'C');
 }
-
 function tap(type, r, c) {
+  if (online) {
+    if (myTurn) { myTurn = false; send({ t: 'move', move: { kind: 'line', ty: type, r, c } }); }
+    return;
+  }
   if (busy || g.over || g.turn !== 'P') return;
   const done = drawLine(g, type, r, c);
   if (done < 0) return;
   render();
   after(done);
 }
-
 function after(done) {
   if (g.over) return finish();
   if (g.turn === 'C' && done === 0) {
     busy = true;
-    document.getElementById('status').textContent = 'Computer is thinking…';
+    statusEl.textContent = 'Computer is thinking…';
     setTimeout(computerTurn, 500);
   } else {
-    document.getElementById('status').textContent = done ? 'Box yours. Go again!' : 'Your turn.';
+    statusEl.textContent = done ? 'Box yours. Go again!' : 'Your turn.';
   }
 }
-
 function computerTurn() {
   const [t, r, c] = chooseLine(g);
   const done = drawLine(g, t, r, c);
@@ -118,25 +126,69 @@ function computerTurn() {
   busy = false;
   if (g.over) return finish();
   if (g.turn === 'C' && done > 0) return setTimeout(computerTurn, 450);
-  document.getElementById('status').textContent = 'Your turn.';
+  statusEl.textContent = 'Your turn.';
 }
-
 function finish() {
   const mine = countOf(g, 'P'), theirs = countOf(g, 'C');
   const won = mine > theirs;
-  document.getElementById('status').textContent = mine === theirs ? 'A tie!' : won ? 'You win! 🎉' : 'The computer wins this time.';
+  statusEl.textContent = mine === theirs ? 'A tie!' : won ? 'You win! 🎉' : 'The computer wins this time.';
   report(mine * 10 + (won ? 50 : 0));
-  document.getElementById('again').hidden = false;
+  againBtn.hidden = false;
 }
-
 function newGame() {
   g = createGame(N); busy = false;
-  document.getElementById('again').hidden = true;
-  document.getElementById('status').textContent = 'Your turn.';
+  againBtn.hidden = true;
+  statusEl.textContent = 'Your turn.';
   render();
 }
-document.getElementById('again').onclick = newGame;
-newGame();
+
+// friend match: the app sends the latest state of the match
+const blank = () => ({
+  h: Array.from({ length: N + 1 }, () => Array(N).fill(null)),
+  v: Array.from({ length: N }, () => Array(N + 1).fill(null)),
+  owner: Array.from({ length: N }, () => Array(N).fill(null)),
+});
+function applyOnline(s) {
+  mine = s.me || null;
+  names = { R: s.redName || 'Red', Y: s.yellowName || 'Yellow' };
+  document.getElementById('nameA').textContent = names.R;
+  document.getElementById('nameB').textContent = names.Y;
+  const b = s.board || blank();
+  // show my lines and boxes as blue, theirs as pink (the same colours as solo)
+  const tag = (v) => (v ? (v === mine ? 'P' : 'C') : null);
+  g = {
+    h: b.h.map((row) => row.map(tag)),
+    v: b.v.map((row) => row.map(tag)),
+    owner: b.owner.map((row) => row.map(tag)),
+    over: s.status === 'over',
+    turn: 'P',
+  };
+  myTurn = s.status === 'active' && s.turn === mine;
+  render();
+  if (s.status === 'invited') statusEl.textContent = mine === 'R' ? 'Waiting for someone to accept…' : 'Accept to start the match.';
+  else if (s.status === 'over') statusEl.textContent = s.winner === 'draw' ? 'A tie!' : s.winner === mine ? 'You win! 🎉' : (names[s.winner] || 'They') + ' wins.';
+  else statusEl.textContent = myTurn ? 'Your turn. Tap the gap between two dots.' : (names[s.turn] || 'They') + "'s turn…";
+  againBtn.textContent = s.status === 'over' ? 'Back to games' : 'Leave match';
+  againBtn.hidden = false;
+}
+
+window.addEventListener('message', (e) => {
+  if (!online || e.origin !== location.origin || e.source !== window.parent) return;
+  const d = e.data;
+  if (d && d.pinned === 1 && d.t === 'state') applyOnline(d);
+});
+
+againBtn.onclick = () => (online ? send({ t: 'leave' }) : newGame());
+
+if (online) {
+  document.getElementById('hint').textContent = 'Each line you draw is shown to your friend. Close a box to go again.';
+  statusEl.textContent = 'Loading the match…';
+  g = { h: blank().h, v: blank().v, owner: blank().owner, over: false, turn: 'P' };
+  render();
+  send({ t: 'ready' });
+} else {
+  newGame();
+}
 </script>
 </body>
 </html>

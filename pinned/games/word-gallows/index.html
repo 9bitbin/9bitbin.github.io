@@ -6,15 +6,16 @@
   Word Gallows
   ================================================================
    Word Gallows (formerly Hangman). Guess a hidden word one letter at a time.
-   Tap a letter to guess it. Each wrong guess draws another part of the stick figure.
-   After 6 wrong guesses the figure is complete and you lose the word.
-   Words are picked from the list in ../shared/lib/hangman.js.
-   Scoring: fewer wrong guesses score more. Solve the word, then press "New word" to play again.
+   Each wrong guess draws another part of the stick figure. After 6 wrong guesses you lose.
+   Two ways to play:
+   - Solo (from the Games list): a random word from ../shared/lib/hangman.js.
+     Scoring: fewer wrong guesses score more. Scores are reported to the app.
+   - Friend match (opened with ?match=ID inside the app): the player who started the match
+     picks the secret word, and the friend guesses it. The server keeps the word secret
+     until the game ends. Friend matches are not scored.
    Controls: tap letters on the on-screen keyboard.
-   Single player.
   ================================================================
 -->
-
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Word Gallows</title>
@@ -25,7 +26,7 @@
   body { display: flex; flex-direction: column; align-items: center; padding: 14px; gap: 14px; }
   svg { width: min(70vw, 220px); height: auto; }
   .stroke { stroke: #9be7c4; stroke-width: 4; stroke-linecap: round; fill: none; }
-  .word { font-size: clamp(22px, 6vw, 34px); letter-spacing: .25em; font-weight: 800; font-family: ui-monospace, Menlo, monospace; min-height: 1.4em; }
+  .word { font-size: clamp(22px, 6vw, 34px); letter-spacing: .25em; font-weight: 800; font-family: ui-monospace, Menlo, monospace; min-height: 1.4em; text-align: center; }
   .info { font-size: 15px; color: #b7d9c9; text-align: center; min-height: 1.4em; }
   .keys { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; width: min(96vw, 420px); }
   .keys button { font: inherit; font-weight: 700; color: #14201c; background: #9be7c4; border: 0; border-radius: 10px; min-height: 40px; padding: 0; }
@@ -33,6 +34,8 @@
   .keys button.hit { background: #ffd166; }
   .keys button.miss { background: #ff8a8a; }
   button.solo { font: inherit; font-weight: 700; color: #14201c; background: #ffd166; border: 0; border-radius: 14px; padding: 12px 18px; min-height: 44px; }
+  .setter { display: flex; gap: 8px; width: min(96vw, 420px); }
+  .setter input { font: inherit; font-weight: 700; flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 0; text-transform: uppercase; letter-spacing: .15em; }
   .hint { font-size: 13px; color: #7fa493; text-align: center; max-width: 420px; }
 </style>
 <link rel="stylesheet" href="/assets/game-theme.css">
@@ -53,26 +56,38 @@
 </svg>
 <div class="word" id="word" aria-live="polite"></div>
 <div class="info" id="info">Guess the word one letter at a time.</div>
+<div class="setter" id="setter" hidden>
+  <input id="wordIn" maxlength="16" autocomplete="off" placeholder="Secret word">
+  <button class="solo" id="setBtn">Set word</button>
+</div>
 <div class="keys" id="keys"></div>
 <button class="solo" id="again">New word</button>
-<p class="hint">Six wrong guesses and the word is lost. Fewer wrong guesses score more.</p>
+<p class="hint" id="hint">Six wrong guesses and the word is lost. Fewer wrong guesses score more.</p>
 <script type="module">
 import { MAX_WRONG, pickWord, guess, newState, scoreFor } from '../shared/lib/hangman.js';
-
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const parts = ['p-head', 'p-body', 'p-arm1', 'p-arm2', 'p-leg1', 'p-leg2'];
+const online = new URLSearchParams(location.search).has('match') && window.parent !== window;
+const infoEl = document.getElementById('info');
+const wordEl = document.getElementById('word');
+const keysEl = document.getElementById('keys');
+const setterEl = document.getElementById('setter');
+const againBtn = document.getElementById('again');
 let st, reported = false;
+let mine = null, myTurn = false, names = { R: 'Them', Y: 'Them' };
 
-function report(score) {
+function send(msg) {
   if (window.parent === window) return;
-  try { window.parent.postMessage({ pinned: 1, t: 'over', score }, location.origin); } catch (e) {}
+  try { window.parent.postMessage({ pinned: 1, ...msg }, location.origin); } catch (e) {}
 }
+// solo only: tell the app the score when a game ends
+function report(score) { if (!online) send({ t: 'over', score }); }
 
+// solo view
 function render() {
-  document.getElementById('word').textContent = [...st.word].map((c) => (st.guessed.includes(c) || st.over ? c : '_')).join(' ');
+  wordEl.textContent = [...st.word].map((c) => (st.guessed.includes(c) || st.over ? c : '_')).join(' ');
   parts.forEach((id, i) => { document.getElementById(id).style.display = i < st.wrong ? '' : 'none'; });
-  const keys = document.getElementById('keys');
-  keys.innerHTML = '';
+  keysEl.innerHTML = '';
   for (const L of LETTERS) {
     const b = document.createElement('button');
     b.textContent = L;
@@ -80,23 +95,87 @@ function render() {
     b.disabled = used || st.over;
     if (used) b.className = st.word.includes(L) ? 'hit' : 'miss';
     b.onclick = () => press(L);
-    keys.appendChild(b);
+    keysEl.appendChild(b);
   }
-  const info = document.getElementById('info');
-  if (!st.over) info.textContent = `Wrong guesses: ${st.wrong} of ${MAX_WRONG}`;
-  else if (st.won) info.textContent = `Solved with ${st.wrong} wrong. Score ${scoreFor(st)}.`;
-  else info.textContent = `The word was ${st.word}.`;
+  if (!st.over) infoEl.textContent = `Wrong guesses: ${st.wrong} of ${MAX_WRONG}`;
+  else if (st.won) infoEl.textContent = `Solved with ${st.wrong} wrong. Score ${scoreFor(st)}.`;
+  else infoEl.textContent = `The word was ${st.word}.`;
 }
-
 function press(L) {
+  if (online) {
+    if (myTurn) { myTurn = false; send({ t: 'move', move: { kind: 'letter', letter: L } }); }
+    return;
+  }
   st = guess(st, L);
   render();
   if (st.over && !reported) { reported = true; report(scoreFor(st)); }
 }
+function newGame() {
+  st = newState(pickWord()); reported = false;
+  setterEl.hidden = true; keysEl.hidden = false; againBtn.hidden = false;
+  againBtn.textContent = 'New word';
+  render();
+}
 
-function newGame() { st = newState(pickWord()); reported = false; render(); }
-document.getElementById('again').onclick = newGame;
-newGame();
+// friend match: the app sends the latest state of the match
+function applyOnline(s) {
+  mine = s.me || null;
+  names = { R: s.redName || 'Them', Y: s.yellowName || 'Them' };
+  const b = s.board || { guessed: [], wrong: 0, mask: '' };
+  const over = s.status === 'over';
+  const setting = s.status === 'active' && s.turn === 'R' && mine === 'R';
+  myTurn = s.status === 'active' && s.turn === 'Y' && mine === 'Y';
+
+  wordEl.textContent = over && b.word ? b.word.split('').join(' ') : (b.mask || '');
+  parts.forEach((id, i) => { document.getElementById(id).style.display = i < (b.wrong || 0) ? '' : 'none'; });
+
+  setterEl.hidden = !setting;
+  keysEl.hidden = setting;
+  keysEl.innerHTML = '';
+  for (const L of LETTERS) {
+    const btn = document.createElement('button');
+    btn.textContent = L;
+    const used = (b.guessed || []).includes(L);
+    btn.disabled = used || !myTurn || over;
+    if (used) btn.className = over || (b.word && b.word.includes(L)) ? 'hit' : 'miss';
+    btn.onclick = () => press(L);
+    keysEl.appendChild(btn);
+  }
+
+  if (s.status === 'invited') infoEl.textContent = mine === 'R' ? 'Waiting for someone to accept…' : 'Accept to start the match.';
+  else if (over) infoEl.textContent = s.winner === mine ? 'You win! 🎉' : (names[s.winner] || 'They') + ' wins.';
+  else if (setting) infoEl.textContent = 'Pick a secret word for your friend to guess (3 to 16 letters).';
+  else if (myTurn) infoEl.textContent = `Wrong guesses: ${b.wrong || 0} of ${MAX_WRONG}. Your guess.`;
+  else infoEl.textContent = `Wrong guesses: ${b.wrong || 0} of ${MAX_WRONG}. ${names.Y} is guessing…`;
+
+  againBtn.textContent = over ? 'Back to games' : 'Leave match';
+  againBtn.hidden = false;
+}
+
+document.getElementById('setBtn').onclick = () => {
+  const w = document.getElementById('wordIn').value.trim().toUpperCase();
+  if (!/^[A-Z]{3,16}$/.test(w)) { infoEl.textContent = 'Use 3 to 16 letters, A to Z only.'; return; }
+  send({ t: 'move', move: { kind: 'word', word: w } });
+  document.getElementById('wordIn').value = '';
+};
+
+window.addEventListener('message', (e) => {
+  if (!online || e.origin !== location.origin || e.source !== window.parent) return;
+  const d = e.data;
+  if (d && d.pinned === 1 && d.t === 'state') applyOnline(d);
+});
+
+againBtn.onclick = () => (online ? send({ t: 'leave' }) : newGame());
+
+if (online) {
+  document.getElementById('hint').textContent = 'Your friend keeps the word secret until the game ends.';
+  infoEl.textContent = 'Loading the match…';
+  keysEl.hidden = true;
+  againBtn.hidden = true;
+  send({ t: 'ready' });
+} else {
+  newGame();
+}
 </script>
 </body>
 </html>
