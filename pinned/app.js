@@ -61,7 +61,7 @@ const QUESTIONS = [
 
 const $ = (s) => document.querySelector(s);
 // ---- Batch A: small platform helpers ----
-const APP_VERSION = "soy-v91";
+const APP_VERSION = "soy-v92";
 
 const prefersReducedMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
@@ -289,9 +289,16 @@ function createSupabaseApi() {
       const res = await sb.from("match_games").select("*").eq("board_id", boardId).in("status", ["invited", "active"]).order("created_at", { ascending: false });
       return must(res) || [];
     },
-    async matchStart(boardId) { return must(await sb.rpc("start_match", { p_board: boardId })); },
+    async matchStart(boardId, game) { return must(await sb.rpc("start_match", { p_board: boardId, p_game: game })); },
     async matchJoin(id) { return must(await sb.rpc("join_match", { p_id: id })); },
-    async matchMove(id, col) { return must(await sb.rpc("play_move", { p_id: id, p_col: col })); },
+    async matchMove(id, game, move) {
+      if (game === "box-claim") return must(await sb.rpc("play_box", { p_id: id, p_t: move.ty, p_r: move.r, p_c: move.c }));
+      if (game === "word-gallows") {
+        if (move.kind === "word") return must(await sb.rpc("set_word", { p_id: id, p_word: move.word }));
+        return must(await sb.rpc("play_word", { p_id: id, p_letter: move.letter }));
+      }
+      return must(await sb.rpc("play_move", { p_id: id, p_col: move.col }));
+    },
     async matchLeave(id) { return must(await sb.rpc("leave_match", { p_id: id })); },
     matchWatch(boardId, onChange) {
       const ch = sb.channel("match-" + boardId)
@@ -1312,6 +1319,7 @@ function renderFeelSwitches() {
 // ---- Update log and credits (Settings, About) ----
 // RULE: every release adds one entry at the TOP of UPDATE_LOG. Its `v` must match APP_VERSION and the sw.js CACHE name.
 const UPDATE_LOG = [
+  { v: "soy-v92", date: "2026-12-04", title: "Box Claim and Word Gallows with a friend", items: ["Play a friend now has three games: Four Feud, Box Claim and Word Gallows", "Box Claim: take turns drawing lines. Close a box to claim it and go again. The server checks every line", "Word Gallows: one player picks a secret word and the other guesses it. The word stays hidden until the game ends", "Matches show whose turn it is and update on both screens straight away", "Solo Box Claim and Word Gallows work as before, and still add to your scores", "Needs the upgrade-v92.sql database update, after upgrade-v91.sql"] },
   { v: "soy-v91", date: "2026-12-04", title: "Play Four Feud with a friend", items: ["Play a friend: in any room, tap Start a match under Games. Anyone in the room can accept, and the first person to accept plays yellow", "Friend matches are played on the server, so every move is checked before both screens show it", "Moves show up on both screens straight away, and you can see whose turn it is", "Leave match ends the match. Once a match is over, you can start a new one any time", "Solo Four Feud against the computer works as before, and still adds to your scores", "Needs the upgrade-v91.sql database update: run it once in the Supabase SQL editor"] },
   { v: "soy-v90", date: "2026-11-30", title: "A livelier solar system", items: ["The map buttons are now in one menu at the top right: New room, Join room, Edit rooms, Unfocus, Comet paths, Asteroid faces and Music", "Planets follow real oval orbits with the sun off-centre. They move faster near the sun, and outer planets take longer to go round", "Three comets with glowing dust trails and gas tails swing past the sun on long orbits. Turn on Comet paths to see their routes", "Four little satellites circle your planets, and asteroids drift past the last orbit. Turn on Asteroid faces to make them smile", "14 galaxies are spread around the sky, and each one slowly spins", "The menu remembers your Comet paths, Asteroid faces and Music choices on this device", "In edit mode, the × no longer covers room names", "Reduce Motion and the calm setting keep everything in space still"] },
   { v: "soy-v89", date: "2026-11-30", title: "New rooms on the map", items: ["+ New room keeps you on the map and forms your room's planet. Tap the planet to zoom in and open the room", "Join room opens a see-through panel that fizzles in over the map. It joins when the code is complete, and you can paste an invite link", "Wrong codes and locked or full rooms are explained in the panel, so you can fix the code or try again", "Invite links open the same panel with the code filled in. Press Join to enter the room", "Reduce Motion and the calm setting skip both animations", "The 3D map has a new sky: fainter white stars, galaxies in new places each visit, and more varied shooting stars"] },
@@ -4182,10 +4190,18 @@ function renderFriends() {
   if (!state.board || !api.matchStart) return;     // needs an account and a room
   const head = el("div", null, "Play a friend in this room");
   head.style.cssText = "grid-column:1/-1;font-weight:700;margin-top:6px";
-  const start = el("button", "gs-card");
-  start.append(el("i", "gs-ic", "🤝"), el("b", null, "Start a match"), el("span", null, "Anyone in the room can accept. The first to accept plays yellow"));
-  start.onclick = startFriendMatch;
-  box.append(head, start);
+  box.appendChild(head);
+  const starts = [
+    ["🔴", "four-feud", "Four Feud", "Connect four. Red goes first"],
+    ["🔵", "box-claim", "Box Claim", "Take turns drawing lines. Most boxes wins"],
+    ["🔤", "word-gallows", "Word Gallows", "You pick a word, they guess it"],
+  ];
+  for (const [ic, game, name, blurb] of starts) {
+    const s = el("button", "gs-card");
+    s.append(el("i", "gs-ic", ic), el("b", null, "Start " + name), el("span", null, blurb));
+    s.onclick = () => startFriendMatch(game);
+    box.appendChild(s);
+  }
   if (!matchRows.length) {
     const none = el("p", null, "No open matches. Start one and the room can join.");
     none.style.cssText = "grid-column:1/-1;margin:4px 0;opacity:.7;font-size:14px";
@@ -4198,13 +4214,14 @@ function friendCard(m) {
   const me = api.matchMe();
   const redName = memberById(m.red)?.name || "Someone";
   const yellowName = m.yellow ? (memberById(m.yellow)?.name || "Someone") : "";
+  const gameName = { "four-feud": "Four Feud", "box-claim": "Box Claim", "word-gallows": "Word Gallows" }[m.game] || "Friend game";
   let title, sub;
   if (m.status === "invited") {
-    title = m.red === me ? "Waiting for someone" : `${redName} is inviting you`;
+    title = m.red === me ? `${gameName}: waiting for someone` : `${gameName}: ${redName} is inviting you`;
     sub = m.red === me ? "Your invite is open" : "Tap to accept";
   } else {
     const myTurn = (m.turn === "R" && m.red === me) || (m.turn === "Y" && m.yellow === me);
-    title = `${redName} vs ${yellowName}`;
+    title = `${gameName}: ${redName} vs ${yellowName}`;
     sub = (m.red === me || m.yellow === me) ? (myTurn ? "Your turn" : "Their turn") : "In progress";
   }
   const b = el("button", "gs-card");
@@ -4220,9 +4237,9 @@ async function loadMatches() {
   if (gsMode === "games") renderFriends();
 }
 
-async function startFriendMatch() {
+async function startFriendMatch(game = "four-feud") {
   try {
-    const id = await api.matchStart(state.board.id);
+    const id = await api.matchStart(state.board.id, game);
     await loadMatches();
     openMatch(id);
   } catch (e) { toast(e.message || "Could not start a match"); }
@@ -4234,11 +4251,11 @@ async function openMatch(id) {
     try { row = await api.matchJoin(id); }
     catch (e) { toast(e.message || "Could not join that match"); await loadMatches(); return; }
   }
-  gsMatch = row || { id, status: "invited", red: api.matchMe(), yellow: null, turn: "R", board: null };
+  gsMatch = row || { id, game: "four-feud", status: "invited", red: api.matchMe(), yellow: null, turn: "R", board: null };
   gsMode = "match"; gsPlaying = null;
   $("#gsList").hidden = true; $("#gsScores").hidden = true; $("#gsPlay").hidden = false;
-  setGsTabs(null); $("#gsTitle").textContent = "Four Feud";
-  $("#gsFrame").src = `games/four-feud/index.html?match=${encodeURIComponent(id)}`;
+  setGsTabs(null); $("#gsTitle").textContent = { "four-feud": "Four Feud", "box-claim": "Box Claim", "word-gallows": "Word Gallows" }[gsMatch.game] || "Friend game";
+  $("#gsFrame").src = `games/${gsMatch.game || "four-feud"}/index.html?match=${encodeURIComponent(id)}`;
   await loadMatches();
 }
 
@@ -4255,9 +4272,9 @@ function pushMatch() {
   }, location.origin);
 }
 
-async function playFriendMove(col) {
+async function playFriendMove(move) {
   if (!gsMatch) return;
-  try { gsMatch = await api.matchMove(gsMatch.id, col); }
+  try { gsMatch = await api.matchMove(gsMatch.id, gsMatch.game || "four-feud", move); }
   catch (e) { toast(e.message || "That move did not go through"); }
   pushMatch();
 }
@@ -4286,7 +4303,11 @@ window.addEventListener("message", (e) => {
   if (!d || d.pinned !== 1 || e.origin !== location.origin || e.source !== $("#gsFrame").contentWindow) return;
   if (gsMode === "match") {
     if (d.t === "ready") return pushMatch();
-    if (d.t === "move" && typeof d.col === "number") return playFriendMove(d.col);
+    if (d.t === "move") {
+      const move = typeof d.col === "number" ? { col: d.col } : d.move;
+      if (move) return playFriendMove(move);
+      return;
+    }
     if (d.t === "leave") return leaveFriendMatch();
     return;
   }
