@@ -61,7 +61,7 @@ const QUESTIONS = [
 
 const $ = (s) => document.querySelector(s);
 // ---- Batch A: small platform helpers ----
-const APP_VERSION = "soy-v92";
+const APP_VERSION = "soy-v93";
 
 const prefersReducedMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
@@ -292,6 +292,7 @@ function createSupabaseApi() {
     async matchStart(boardId, game) { return must(await sb.rpc("start_match", { p_board: boardId, p_game: game })); },
     async matchJoin(id) { return must(await sb.rpc("join_match", { p_id: id })); },
     async matchMove(id, game, move) {
+      if (move.kind === "score") return must(await sb.rpc("finish_match", { p_id: id, p_score: move.score }));
       if (game === "box-claim") return must(await sb.rpc("play_box", { p_id: id, p_t: move.ty, p_r: move.r, p_c: move.c }));
       if (game === "word-gallows") {
         if (move.kind === "word") return must(await sb.rpc("set_word", { p_id: id, p_word: move.word }));
@@ -300,6 +301,15 @@ function createSupabaseApi() {
       return must(await sb.rpc("play_move", { p_id: id, p_col: move.col }));
     },
     async matchLeave(id) { return must(await sb.rpc("leave_match", { p_id: id })); },
+    matchGhost(matchId, onMsg) {
+      const ch = sb.channel("ghost-" + matchId, { config: { broadcast: { self: false } } })
+        .on("broadcast", { event: "g" }, ({ payload }) => onMsg(payload))
+        .subscribe();
+      return {
+        send: (msg) => { ch.send({ type: "broadcast", event: "g", payload: msg }).catch(() => {}); },
+        close: () => sb.removeChannel(ch),
+      };
+    },
     matchWatch(boardId, onChange) {
       const ch = sb.channel("match-" + boardId)
         .on("postgres_changes", { event: "*", schema: "public", table: "match_games", filter: `board_id=eq.${boardId}` }, (p) => onChange(p.new))
@@ -1319,6 +1329,7 @@ function renderFeelSwitches() {
 // ---- Update log and credits (Settings, About) ----
 // RULE: every release adds one entry at the TOP of UPDATE_LOG. Its `v` must match APP_VERSION and the sw.js CACHE name.
 const UPDATE_LOG = [
+  { v: "soy-v93", date: "2026-12-04", title: "Live ghost games with a friend", items: ["Play a friend now includes Bullseye Drop and Tower Tap", "You and your friend play at the same time, on the same course or tower", "Your friend's aim, landings and tower show as faint see-through ghosts", "Only small updates are shared, so it stays light on data", "Each player's score is sent once, and the higher score wins when both are in", "Solo Bullseye Drop and Tower Tap work as before", "Needs the upgrade-v93.sql database update, after upgrade-v92.sql"] },
   { v: "soy-v92", date: "2026-12-04", title: "Box Claim and Word Gallows with a friend", items: ["Play a friend now has three games: Four Feud, Box Claim and Word Gallows", "Box Claim: take turns drawing lines. Close a box to claim it and go again. The server checks every line", "Word Gallows: one player picks a secret word and the other guesses it. The word stays hidden until the game ends", "Matches show whose turn it is and update on both screens straight away", "Solo Box Claim and Word Gallows work as before, and still add to your scores", "Needs the upgrade-v92.sql database update, after upgrade-v91.sql"] },
   { v: "soy-v91", date: "2026-12-04", title: "Play Four Feud with a friend", items: ["Play a friend: in any room, tap Start a match under Games. Anyone in the room can accept, and the first person to accept plays yellow", "Friend matches are played on the server, so every move is checked before both screens show it", "Moves show up on both screens straight away, and you can see whose turn it is", "Leave match ends the match. Once a match is over, you can start a new one any time", "Solo Four Feud against the computer works as before, and still adds to your scores", "Needs the upgrade-v91.sql database update: run it once in the Supabase SQL editor"] },
   { v: "soy-v90", date: "2026-11-30", title: "A livelier solar system", items: ["The map buttons are now in one menu at the top right: New room, Join room, Edit rooms, Unfocus, Comet paths, Asteroid faces and Music", "Planets follow real oval orbits with the sun off-centre. They move faster near the sun, and outer planets take longer to go round", "Three comets with glowing dust trails and gas tails swing past the sun on long orbits. Turn on Comet paths to see their routes", "Four little satellites circle your planets, and asteroids drift past the last orbit. Turn on Asteroid faces to make them smile", "14 galaxies are spread around the sky, and each one slowly spins", "The menu remembers your Comet paths, Asteroid faces and Music choices on this device", "In edit mode, the × no longer covers room names", "Reduce Motion and the calm setting keep everything in space still"] },
@@ -4055,7 +4066,7 @@ function showGamesList() {
   $("#gsFrame").src = "about:blank";          // stops the game and its sound
   $("#gsPlay").hidden = true; $("#gsScores").hidden = true; $("#gsList").hidden = false;
   setGsTabs("games"); $("#gsTitle").textContent = "Games";
-  gsMatch = null; renderFriends(); loadMatches();
+  gsMatch = null; closeGhost(); renderFriends(); loadMatches();
 }
 function showScoresList() {
   gsMode = "scores"; gsBoardGame = null; gsPlaying = null;
@@ -4065,7 +4076,7 @@ function showScoresList() {
   renderScores(); loadScores();
 }
 function openGames() { renderGames(); showGamesList(); $("#gamesScreen").hidden = false; unwatchMatches(); watchMatches(); }
-function closeGames() { gsMode = "games"; gsMatch = null; unwatchMatches(); $("#gsFrame").src = "about:blank"; $("#gamesScreen").hidden = true; }
+function closeGames() { gsMode = "games"; gsMatch = null; closeGhost(); unwatchMatches(); $("#gsFrame").src = "about:blank"; $("#gamesScreen").hidden = true; }
 function playGame(g) {
   gsMode = "play"; gsPlaying = g;
   $("#gsList").hidden = true; $("#gsScores").hidden = true; $("#gsPlay").hidden = false;
@@ -4182,6 +4193,10 @@ async function saveScore(g, score) {
 let gsMatch = null;      // the match open in the iframe (a match_games row)
 let matchRows = [];      // open matches in this room (invited or active)
 let matchUnsub = null;   // stops listening for changes to this room's matches
+let gsGhost = null;      // live channel for the open match (Bullseye Drop, Tower Tap)
+const GAME_NAMES = { "four-feud": "Four Feud", "box-claim": "Box Claim", "word-gallows": "Word Gallows", "bullseye-drop": "Bullseye Drop", "tower-tap": "Tower Tap" };
+const LIVE_GAMES = ["bullseye-drop", "tower-tap"];
+function closeGhost() { if (gsGhost) { gsGhost.close(); gsGhost = null; } }
 
 function renderFriends() {
   const box = $("#gsFriends");
@@ -4195,6 +4210,8 @@ function renderFriends() {
     ["🔴", "four-feud", "Four Feud", "Connect four. Red goes first"],
     ["🔵", "box-claim", "Box Claim", "Take turns drawing lines. Most boxes wins"],
     ["🔤", "word-gallows", "Word Gallows", "You pick a word, they guess it"],
+    ["📌", "bullseye-drop", "Bullseye Drop", "Same course, live. See your friend's ghost"],
+    ["🗼", "tower-tap", "Tower Tap", "Same seed, live. See your friend's tower ghost"],
   ];
   for (const [ic, game, name, blurb] of starts) {
     const s = el("button", "gs-card");
@@ -4214,7 +4231,7 @@ function friendCard(m) {
   const me = api.matchMe();
   const redName = memberById(m.red)?.name || "Someone";
   const yellowName = m.yellow ? (memberById(m.yellow)?.name || "Someone") : "";
-  const gameName = { "four-feud": "Four Feud", "box-claim": "Box Claim", "word-gallows": "Word Gallows" }[m.game] || "Friend game";
+  const gameName = GAME_NAMES[m.game] || "Friend game";
   let title, sub;
   if (m.status === "invited") {
     title = m.red === me ? `${gameName}: waiting for someone` : `${gameName}: ${redName} is inviting you`;
@@ -4254,8 +4271,15 @@ async function openMatch(id) {
   gsMatch = row || { id, game: "four-feud", status: "invited", red: api.matchMe(), yellow: null, turn: "R", board: null };
   gsMode = "match"; gsPlaying = null;
   $("#gsList").hidden = true; $("#gsScores").hidden = true; $("#gsPlay").hidden = false;
-  setGsTabs(null); $("#gsTitle").textContent = { "four-feud": "Four Feud", "box-claim": "Box Claim", "word-gallows": "Word Gallows" }[gsMatch.game] || "Friend game";
+  setGsTabs(null); $("#gsTitle").textContent = GAME_NAMES[gsMatch.game] || "Friend game";
   $("#gsFrame").src = `games/${gsMatch.game || "four-feud"}/index.html?match=${encodeURIComponent(id)}`;
+  closeGhost();
+  if (LIVE_GAMES.includes(gsMatch.game) && api.matchGhost) {
+    gsGhost = api.matchGhost(id, (msg) => {
+      const f = $("#gsFrame");
+      if (gsMode === "match" && f.contentWindow) f.contentWindow.postMessage({ pinned: 1, t: "ghost", msg }, location.origin);
+    });
+  }
   await loadMatches();
 }
 
@@ -4303,6 +4327,7 @@ window.addEventListener("message", (e) => {
   if (!d || d.pinned !== 1 || e.origin !== location.origin || e.source !== $("#gsFrame").contentWindow) return;
   if (gsMode === "match") {
     if (d.t === "ready") return pushMatch();
+    if (d.t === "ghost") { if (gsGhost) gsGhost.send(d.msg); return; }
     if (d.t === "move") {
       const move = typeof d.col === "number" ? { col: d.col } : d.move;
       if (move) return playFriendMove(move);
