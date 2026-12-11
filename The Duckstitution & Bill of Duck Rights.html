@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Duckstitution &amp; Bill of Duck Rights — Ducks of Congress</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & VINTAGE PARCHMENT CHARTER STYLING
+       ========================================================================== */
+    :root {
+      --parchment-light: #fbf5e6;
+      --parchment-mid: #f2e4c4;
+      --parchment-edge: #e2cca2;
+      --ink-navy: #1b2d45;
+      --ink-charcoal: #22252a;
+      --crimson-royal: #7d2935;
+      --slate-blue: #365273;
+      --gold-antique: #b58d3d;
+      --gold-bright: #d6ad57;
+      --duck-yellow: #f7c93e;
+      --duck-shade: #dca41c;
+      --duck-beak: #ee7a28;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background-color: #1f2228;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px 12px 36px;
+      font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+      color: var(--ink-charcoal);
+      background-color: #1f2228;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    /* Toolbar for quick printing / PDF export (hidden when printing) */
+    .charter-toolbar {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: #2b303a;
+      border: 1px solid rgba(214, 173, 87, 0.35);
+      color: #f5ebd6;
+      font-family: "Cinzel", Georgia, serif;
+      font-size: 0.85rem;
+      letter-spacing: 0.04em;
+    }
+
+    .charter-toolbar__status {
+      opacity: 0.9;
+    }
+
+    .print-btn {
+      appearance: none;
+      border: 1px solid var(--gold-bright);
+      background: linear-gradient(180deg, #334c6d 0%, #1d2e45 100%);
+      color: #fdf6e3;
+      font-family: "Cinzel", Georgia, serif;
+      font-weight: 700;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .print-btn:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .print-btn:active {
+      transform: translateY(0);
+    }
+
+    /* Main Charter Parchment Sheet */
+    .charter-sheet {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255, 251, 240, 0.65) 0%, rgba(242, 228, 196, 0.35) 68%, rgba(214, 188, 140, 0.55) 100%),
+        linear-gradient(165deg, var(--parchment-light) 0%, var(--parchment-mid) 55%, var(--parchment-edge) 100%);
+      border-radius: 6px;
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.55),
+        inset 0 0 40px rgba(139, 101, 42, 0.22);
+      padding: 58px 62px 54px;
+      overflow: hidden;
+    }
+
+    /* SVG Ornamental Frame Layer */
+    .charter-frame-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Content Layer Above Background/Frame */
+    .charter-content {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* ==========================================================================
+       HEADER & ROYAL RUBBER DUCK COAT OF ARMS
+       ========================================================================== */
+    .charter-header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .crest-wrapper {
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto 6px;
+    }
+
+    .crest-wrapper svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .main-title {
+      font-family: "Cinzel Decorative", "Cinzel", Georgia, serif;
+      font-weight: 900;
+      font-size: clamp(1.65rem, 4.1vw, 2.85rem);
+      line-height: 1.08;
+      letter-spacing: 0.04em;
+      color: var(--ink-navy);
+      margin: 4px 0 6px;
+      text-transform: uppercase;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+    }
+
+    .title-flourish-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 4px auto 8px;
+      max-width: 680px;
+    }
+
+    .title-flourish-row svg {
+      width: 76px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .sub-banner {
+      font-family: "Cinzel", Georgia, serif;
+      font-weight: 800;
+      font-size: clamp(0.82rem, 1.65vw, 1.12rem);
+      letter-spacing: 0.14em;
+      color: var(--crimson-royal);
+      text-transform: uppercase;
+      margin: 0;
+    }
+
+    .delegates-bar {
+      margin-top: 10px;
+      padding: 6px 12px 10px;
+      border-bottom: 1.5px solid rgba(181, 141, 61, 0.55);
+      text-align: center;
+    }
+
+    .delegates-label {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-style: italic;
+      font-weight: 600;
+      font-size: 0.98rem;
+      color: #4a4337;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .delegates-names {
+      font-family: "Cinzel", Georgia, serif;
+      font-weight: 800;
+      font-size: clamp(0.76rem, 1.45vw, 1.02rem);
+      letter-spacing: 0.1em;
+      color: var(--ink-navy);
+      word-spacing: 0.12em;
+    }
+
+    /* ==========================================================================
+       TWO-COLUMN CONSTITUTIONAL LAYOUT
+       ========================================================================== */
+    .charter-columns {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 22px;
+      align-items: start;
+      margin-top: 14px;
+    }
+
+    .center-divider {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100%;
+      padding: 6px 0;
+      user-select: none;
+    }
+
+    .divider-line {
+      width: 1.5px;
+      flex: 1 1 auto;
+      background: linear-gradient(
+        180deg,
+        rgba(181, 141, 61, 0.15) 0%,
+        rgba(181, 141, 61, 0.75) 50%,
+        rgba(181, 141, 61, 0.15) 100%
+      );
+    }
+
+    .divider-emblem {
+      margin: 10px 0;
+      width: 24px;
+      height: 24px;
+    }
+
+    .column-heading {
+      font-family: "Cinzel", Georgia, serif;
+      font-weight: 800;
+      font-size: clamp(1rem, 1.7vw, 1.24rem);
+      letter-spacing: 0.11em;
+      text-align: center;
+      color: var(--ink-navy);
+      text-transform: uppercase;
+      margin: 0 0 12px;
+      padding-bottom: 5px;
+      border-bottom: 1.5px solid rgba(181, 141, 61, 0.5);
+    }
+
+    .clause-block {
+      margin-bottom: 12px;
+    }
+
+    .clause-title {
+      font-family: "Cinzel", Georgia, serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      letter-spacing: 0.06em;
+      color: var(--crimson-royal);
+      text-transform: uppercase;
+      margin: 10px 0 4px;
+    }
+
+    .clause-text {
+      margin: 0 0 6px;
+      font-size: 0.98rem;
+      line-height: 1.34;
+      color: var(--ink-charcoal);
+      text-align: left;
+    }
+
+    .clause-lead {
+      font-family: "Cinzel", Georgia, serif;
+      font-weight: 700;
+      font-size: 0.84rem;
+      letter-spacing: 0.04em;
+      color: var(--ink-navy);
+      text-transform: uppercase;
+    }
+
+    .amendment-item {
+      margin-bottom: 7px;
+      font-size: 0.96rem;
+      line-height: 1.32;
+      color: var(--ink-charcoal);
+    }
+
+    /* ==========================================================================
+       BOTTOM SIGNATURE BANNER & GAVEL DUCKS
+       ========================================================================== */
+    .witness-section {
+      position: relative;
+      margin-top: 18px;
+      padding: 12px 92px 8px;
+      border-top: 1.5px solid rgba(181, 141, 61, 0.55);
+      text-align: center;
+    }
+
+    .gavel-duck {
+      position: absolute;
+      bottom: -8px;
+      width: 84px;
+      height: 84px;
+      pointer-events: none;
+    }
+
+    .gavel-duck--left {
+      left: 0;
+    }
+
+    .gavel-duck--right {
+      right: 0;
+      transform: scaleX(-1);
+    }
+
+    .signature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(150px, 1fr));
+      gap: 16px 34px;
+      max-width: 540px;
+      margin: 6px auto 12px;
+    }
+
+    .sig-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .sig-line {
+      width: 100%;
+      height: 24px;
+      border-bottom: 1.4px solid var(--ink-navy);
+      margin-bottom: 4px;
+    }
+
+    .sig-name {
+      font-family: "Cinzel", Georgia, serif;
+      font-weight: 700;
+      font-size: 0.88rem;
+      letter-spacing: 0.06em;
+      color: var(--ink-navy);
+    }
+
+    .witness-ribbon {
+      display: inline-block;
+      background: linear-gradient(180deg, #3c597d 0%, #243852 100%);
+      color: #fdf6e4;
+      border: 1.5px solid var(--gold-bright);
+      border-radius: 4px;
+      padding: 5px 18px;
+      font-family: "Cinzel", Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(0.68rem, 1.25vw, 0.84rem);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      box-shadow: 0 3px 8px rgba(27, 45, 69, 0.25);
+    }
+
+    /* ==========================================================================
+       RESPONSIVE BREAKPOINTS
+       ========================================================================== */
+    @media (max-width: 820px) {
+      .charter-sheet {
+        padding: 42px 32px 38px;
+      }
+
+      .charter-columns {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+
+      .center-divider {
+        flex-direction: row;
+        height: auto;
+        padding: 2px 0;
+      }
+
+      .divider-line {
+        width: auto;
+        height: 1.5px;
+        background: linear-gradient(
+          90deg,
+          rgba(181, 141, 61, 0.15) 0%,
+          rgba(181, 141, 61, 0.75) 50%,
+          rgba(181, 141, 61, 0.15) 100%
+        );
+      }
+
+      .divider-emblem {
+        margin: 0 12px;
+      }
+
+      .witness-section {
+        padding: 14px 12px 86px;
+      }
+
+      .gavel-duck {
+        width: 72px;
+        height: 72px;
+        bottom: 4px;
+      }
+
+      .gavel-duck--left {
+        left: 16%;
+      }
+
+      .gavel-duck--right {
+        right: 16%;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .charter-sheet {
+        padding: 28px 18px 26px;
+      }
+
+      .title-flourish-row svg {
+        width: 44px;
+      }
+
+      .signature-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .gavel-duck {
+        width: 64px;
+        height: 64px;
+      }
+
+      .gavel-duck--left {
+        left: 8%;
+      }
+
+      .gavel-duck--right {
+        right: 8%;
+      }
+    }
+
+    /* ==========================================================================
+       PRINT & PDF EXPORT STYLING
+       ========================================================================== */
+    @page {
+      size: letter portrait;
+      margin: 0.35in;
+    }
+
+    @media print {
+      html,
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .charter-toolbar {
+        display: none !important;
+      }
+
+      .charter-sheet {
+        max-width: 100% !important;
+        width: 100% !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 36px 40px 32px !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .clause-text,
+      .amendment-item {
+        font-size: 0.88rem !important;
+        line-height: 1.28 !important;
+      }
+
+      .clause-block {
+        margin-bottom: 8px !important;
+      }
+
+      .amendment-item {
+        margin-bottom: 5px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Action Bar for Printing / Saving as PDF -->
+  <div class="charter-toolbar" role="region" aria-label="Charter Actions">
+    <span class="charter-toolbar__status">
+      Sovereign Charter • Unsigned Ratification Copy
+    </span>
+    <button type="button" class="print-btn" id="printCharterBtn">
+      Print / Save as PDF
+    </button>
+  </div>
+
+  <!-- Main Illustrated Parchment Charter -->
+  <main class="charter-sheet" aria-label="The Duckstitution and Bill of Duck Rights">
+    <!-- Ornate Vintage Border & Corner Filigree (Custom SVG) -->
+    <svg
+      class="charter-frame-svg"
+      viewBox="0 0 1000 1300"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="frameGold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#e3be6b" />
+          <stop offset="50%" stop-color="#a87c2c" />
+          <stop offset="100%" stop-color="#e5c375" />
+        </linearGradient>
+        <linearGradient id="frameSlate" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#3a577a" />
+          <stop offset="50%" stop-color="#22364f" />
+          <stop offset="100%" stop-color="#3a577a" />
+        </linearGradient>
+        <linearGradient id="frameCrimson" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#6e222c" />
+          <stop offset="50%" stop-color="#963441" />
+          <stop offset="100%" stop-color="#6e222c" />
+        </linearGradient>
+      </defs>
+
+      <!-- Outer Gold & Slate Border Bands -->
+      <rect
+        x="14"
+        y="14"
+        width="972"
+        height="1272"
+        rx="12"
+        fill="none"
+        stroke="url(#frameGold)"
+        stroke-width="6"
+      />
+      <rect
+        x="23"
+        y="23"
+        width="954"
+        height="1254"
+        rx="8"
+        fill="none"
+        stroke="url(#frameSlate)"
+        stroke-width="7"
+      />
+      <rect
+        x="32"
+        y="32"
+        width="936"
+        height="1236"
+        rx="5"
+        fill="none"
+        stroke="url(#frameCrimson)"
+        stroke-width="3.5"
+      />
+      <rect
+        x="39"
+        y="39"
+        width="922"
+        height="1222"
+        rx="3"
+        fill="none"
+        stroke="url(#frameGold)"
+        stroke-width="2"
+      />
+
+      <!-- Corner Ornate Scrolls (Top-Left, Top-Right, Bottom-Left, Bottom-Right) -->
+      <g fill="none" stroke="url(#frameGold)" stroke-width="2.5" stroke-linecap="round">
+        <!-- Top-Left Corner Flourish -->
+        <path d="M 16 95 C 16 32, 32 16, 95 16" stroke-width="4" />
+        <path d="M 44 105 C 44 56, 56 44, 105 44" />
+        <path d="M 48 82 C 62 78, 72 64, 78 48 C 84 66, 96 76, 114 80" />
+        <circle cx="52" cy="52" r="7" fill="url(#frameCrimson)" stroke="url(#frameGold)" />
+
+        <!-- Top-Right Corner Flourish -->
+        <path d="M 984 95 C 984 32, 968 16, 905 16" stroke-width="4" />
+        <path d="M 956 105 C 956 56, 944 44, 895 44" />
+        <path d="M 952 82 C 938 78, 928 64, 922 48 C 916 66, 904 76, 886 80" />
+        <circle cx="948" cy="52" r="7" fill="url(#frameCrimson)" stroke="url(#frameGold)" />
+
+        <!-- Bottom-Left Corner Flourish -->
+        <path d="M 16 1205 C 16 1268, 32 1284, 95 1284" stroke-width="4" />
+        <path d="M 44 1195 C 44 1244, 56 1256, 105 1256" />
+        <path d="M 48 1218 C 62 1222, 72 1236, 78 1252 C 84 1234, 96 1224, 114 1220" />
+        <circle cx="52" cy="1248" r="7" fill="url(#frameCrimson)" stroke="url(#frameGold)" />
+
+        <!-- Bottom-Right Corner Flourish -->
+        <path d="M 984 1205 C 984 1268, 968 1284, 905 1284" stroke-width="4" />
+        <path d="M 956 1195 C 956 1244, 944 1256, 895 1256" />
+        <path d="M 952 1218 C 938 1222, 928 1236, 922 1252 C 916 1234, 904 1224, 886 1220" />
+        <circle cx="948" cy="1248" r="7" fill="url(#frameCrimson)" stroke="url(#frameGold)" />
+      </g>
+    </svg>
+
+    <div class="charter-content">
+      <!-- ====================================================================
+           HEADER & ROYAL RUBBER DUCK COAT OF ARMS CREST
+           ==================================================================== -->
+      <header class="charter-header">
+        <div class="crest-wrapper">
+          <svg viewBox="0 0 420 175" role="img" aria-label="Royal Coat of Arms Crest of the Ducks of Congress with motto E Pluribus Quackum Est. 2026">
+            <defs>
+              <linearGradient id="crestGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f2cf7e" />
+                <stop offset="50%" stop-color="#b48632" />
+                <stop offset="100%" stop-color="#ecc671" />
+              </linearGradient>
+              <linearGradient id="duckBodyGrad" x1="20%" y1="10%" x2="85%" y2="90%">
+                <stop offset="0%" stop-color="#ffe066" />
+                <stop offset="65%" stop-color="#f5c234" />
+                <stop offset="100%" stop-color="#d49915" />
+              </linearGradient>
+            </defs>
+
+            <!-- Decorative Laurel / Scroll Wings Behind Shield -->
+            <g fill="none" stroke="url(#crestGold)" stroke-width="2.5" stroke-linecap="round">
+              <path d="M 145 96 C 105 76, 68 80, 42 96 C 72 104, 112 106, 145 96 Z" fill="#f7e8c4" fill-opacity="0.6" />
+              <path d="M 275 96 C 315 76, 352 80, 378 96 C 348 104, 308 106, 275 96 Z" fill="#f7e8c4" fill-opacity="0.6" />
+              <path d="M 152 110 C 115 104, 82 110, 58 122 C 88 124, 122 122, 152 110 Z" fill="#f7e8c4" fill-opacity="0.5" />
+              <path d="M 268 110 C 305 104, 338 110, 362 122 C 332 124, 298 122, 268 110 Z" fill="#f7e8c4" fill-opacity="0.5" />
+            </g>
+
+            <!-- Left Supporter Duck (Tricorne Hat) -->
+            <g transform="translate(105, 42)">
+              <!-- Tricorne Hat -->
+              <path d="M 10 24 L 46 20 L 36 8 L 24 14 L 14 9 Z" fill="#233752" stroke="#142030" stroke-width="1.5" />
+              <path d="M 11 23 Q 28 28 45 20" fill="none" stroke="#e2b95b" stroke-width="2" />
+              <!-- Head & Neck -->
+              <circle cx="28" cy="34" r="13" fill="url(#duckBodyGrad)" stroke="#7c5510" stroke-width="1.6" />
+              <ellipse cx="32" cy="54" rx="11" ry="16" fill="url(#duckBodyGrad)" stroke="#7c5510" stroke-width="1.6" />
+              <!-- Beak & Eye -->
+              <path d="M 39 33 Q 51 35 40 40 Z" fill="#ee7a28" stroke="#7c370b" stroke-width="1.2" />
+              <circle cx="33" cy="31" r="2.2" fill="#1b222c" />
+              <!-- Body -->
+              <ellipse cx="25" cy="74" rx="21" ry="15" fill="url(#duckBodyGrad)" stroke="#7c5510" stroke-width="1.6" />
+            </g>
+
+            <!-- Right Supporter Duck (Tricorne Hat) -->
+            <g transform="translate(315, 42) scale(-1, 1)">
+              <path d="M 10 24 L 46 20 L 36 8 L 24 14 L 14 9 Z" fill="#233752" stroke="#142030" stroke-width="1.5" />
+              <path d="M 11 23 Q 28 28 45 20" fill="none" stroke="#e2b95b" stroke-width="2" />
+              <circle cx="28" cy="34" r="13" fill="url(#duckBodyGrad)" stroke="#7c5510" stroke-width="1.6" />
+              <ellipse cx="32" cy="54" rx="11" ry="16" fill="url(#duckBodyGrad)" stroke="#7c5510" stroke-width="1.6" />
+              <path d="M 39 33 Q 51 35 40 40 Z" fill="#ee7a28" stroke="#7c370b" stroke-width="1.2" />
+              <circle cx="33" cy="31" r="2.2" fill="#1b222c" />
+              <ellipse cx="25" cy="74" rx="21" ry="15" fill="url(#duckBodyGrad)" stroke="#7c5510" stroke-width="1.6" />
+            </g>
+
+            <!-- Royal Crown Above Shield -->
+            <g transform="translate(182, 6)">
+              <path
+                d="M 8 28 L 2 10 L 16 18 L 28 5 L 40 18 L 54 10 L 48 28 Z"
+                fill="url(#crestGold)"
+                stroke="#6c490d"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+              />
+              <rect x="8" y="26" width="40" height="6" rx="2" fill="#7d2935" stroke="#6c490d" stroke-width="1.3" />
+              <circle cx="28" cy="5" r="3" fill="#7d2935" />
+              <circle cx="16" cy="18" r="2.2" fill="#2d4c72" />
+              <circle cx="40" cy="18" r="2.2" fill="#2d4c72" />
+            </g>
+
+            <!-- Central Heraldic Shield -->
+            <path
+              d="M 168 40 L 252 40 L 252 84 C 252 114, 210 132, 210 132 C 210 132, 168 114, 168 84 Z"
+              fill="#fdf7e6"
+              stroke="url(#crestGold)"
+              stroke-width="4"
+            />
+            <!-- Shield Quarters -->
+            <path d="M 171 43 L 210 43 L 210 84 L 171 84 Z" fill="#2b4566" />
+            <path d="M 210 43 L 249 43 L 249 84 L 210 84 Z" fill="#7d2935" />
+            <path d="M 171 84 L 210 84 L 210 128 C 184 118, 171 102, 171 84 Z" fill="#7d2935" />
+            <path d="M 210 84 L 249 84 C 249 102, 236 118, 210 128 Z" fill="#2b4566" />
+            <line x1="210" y1="43" x2="210" y2="129" stroke="url(#crestGold)" stroke-width="2.5" />
+            <line x1="171" y1="84" x2="249" y2="84" stroke="url(#crestGold)" stroke-width="2.5" />
+
+            <!-- Crossed Gavels Inside Shield -->
+            <g stroke="#f4d078" stroke-width="2.5" stroke-linecap="round">
+              <line x1="181" y1="54" x2="200" y2="73" />
+              <rect x="177" y="50" width="11" height="6" rx="1.5" transform="rotate(-45 182 53)" fill="#d6ad57" stroke="#5e3d08" stroke-width="1.2" />
+              <line x1="239" y1="54" x2="220" y2="73" />
+              <rect x="232" y="50" width="11" height="6" rx="1.5" transform="rotate(45 238 53)" fill="#d6ad57" stroke="#5e3d08" stroke-width="1.2" />
+            </g>
+
+            <!-- Mini Rubber Duck in Lower Shield -->
+            <g transform="translate(197, 89)">
+              <ellipse cx="13" cy="18" rx="10" ry="6.5" fill="url(#duckBodyGrad)" stroke="#6c490d" stroke-width="1.2" />
+              <circle cx="18" cy="11" r="5" fill="url(#duckBodyGrad)" stroke="#6c490d" stroke-width="1.2" />
+              <path d="M 22 10 L 27 12 L 22 14 Z" fill="#ee7a28" />
+            </g>
+
+            <!-- Motto Ribbon Banner: E PLURIBUS QUACKUM • EST. 2026 -->
+            <path
+              d="M 88 134 Q 210 122 332 134 L 324 156 Q 210 144 96 156 Z"
+              fill="#233752"
+              stroke="url(#crestGold)"
+              stroke-width="2.2"
+            />
+            <text
+              x="210"
+              y="146"
+              text-anchor="middle"
+              fill="#f8e3a1"
+              font-family="Cinzel, Georgia, serif"
+              font-weight="700"
+              font-size="11"
+              letter-spacing="1.4"
+            >
+              E PLURIBUS QUACKUM • EST. 2026
+            </text>
+          </svg>
+        </div>
+
+        <h1 class="main-title">The Duckstitution &amp; Bill of Duck Rights</h1>
+
+        <div class="title-flourish-row">
+          <svg viewBox="0 0 100 24" aria-hidden="true">
+            <path
+              d="M 4 12 C 26 12, 34 3, 52 12 C 68 20, 80 12, 96 12"
+              fill="none"
+              stroke="#b58d3d"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+            <circle cx="96" cy="12" r="3" fill="#7d2935" />
+          </svg>
+          <p class="sub-banner">The Sovereign Charter of the Ducks of Congress</p>
+          <svg viewBox="0 0 100 24" style="transform: scaleX(-1)" aria-hidden="true">
+            <path
+              d="M 4 12 C 26 12, 34 3, 52 12 C 68 20, 80 12, 96 12"
+              fill="none"
+              stroke="#b58d3d"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+            <circle cx="96" cy="12" r="3" fill="#7d2935" />
+          </svg>
+        </div>
+
+        <div class="delegates-bar">
+          <span class="delegates-label">Formally Ordained and Ratified by the Founding Delegates:</span>
+          <div class="delegates-names">
+            ARTHUR FASANO • HIMAL SHRESTHA • ARDY BAUGH • FRANK PEREZ
+          </div>
+        </div>
+      </header>
+
+      <!-- ====================================================================
+           TWO-COLUMN CHARTER BODY
+           ==================================================================== -->
+      <section class="charter-columns" aria-label="Charter Articles and Amendments">
+        <!-- LEFT COLUMN: THE DUCKSTITUTION -->
+        <div class="col-duckstitution">
+          <h2 class="column-heading">The Duckstitution</h2>
+
+          <div class="clause-block">
+            <p class="clause-text">
+              <span class="clause-lead">Preamble:</span> We, the Delegates of the Ducks of Congress,
+              in order to form a more perfect flock, establish debate order, and distribute the sacred
+              yellow rubber ducks, do ordain this Duckstitution.
+            </p>
+          </div>
+
+          <h3 class="clause-title">Article I: The Ducks of Congress &amp; The Sacred Pond</h3>
+          <div class="clause-block">
+            <p class="clause-text">
+              <span class="clause-lead">Section 1:</span> The Congress consists of delegates Arthur
+              Fasano, Himal Shrestha, Ardy Baugh, and Frank Perez. All rubber ducks won in debate
+              shall be held in personal flocks or placed upon the Sacred Pond.
+            </p>
+            <p class="clause-text">
+              <span class="clause-lead">Section 2:</span> Ranks &amp; Titles: Hatchling (0-2 ducks),
+              Debate Dabbler (3-5), Quorum Quacker (6-9), Supreme Chancellor of the Pond (10+).
+            </p>
+          </div>
+
+          <h3 class="clause-title">Article II: The Winning of Ducks &amp; Concession of Reason</h3>
+          <div class="clause-block">
+            <p class="clause-text">
+              <span class="clause-lead">Section 1:</span> Acquisition of Ducks: Every time a member
+              definitively wins a discussion, debate, or argument, they shall receive one (1) official
+              rubber duck from the treasury.
+            </p>
+            <p class="clause-text">
+              <span class="clause-lead">Section 2:</span> The Amended Concession of Reason
+              (Ardy-Frank Clause): Saying "fair point" or "you're right" does NOT concede defeat,
+              UNLESS it directly disproves the opponent's core premise. Objective victory requires an
+              explicit, unanimously agreed-upon indicator of defeat: "You win," "I surrender," or "I
+              admit defeat" (subject to future amendments).
+            </p>
+            <p class="clause-text">
+              <span class="clause-lead">Section 3:</span> Proof of Triumph: Conclusive victory
+              requires irrefutable evidence, consensus verdict of the Congress, or an undisputed
+              capitulation.
+            </p>
+          </div>
+        </div>
+
+        <!-- CENTER ORNAMENTAL DIVIDER -->
+        <div class="center-divider" aria-hidden="true">
+          <div class="divider-line"></div>
+          <svg class="divider-emblem" viewBox="0 0 32 32">
+            <path
+              d="M 16 3 L 21 11 L 29 16 L 21 21 L 16 29 L 11 21 L 3 16 L 11 11 Z"
+              fill="#d6ad57"
+              stroke="#7d2935"
+              stroke-width="1.6"
+            />
+            <circle cx="16" cy="16" r="3" fill="#1b2d45" />
+          </svg>
+          <div class="divider-line"></div>
+        </div>
+
+        <!-- RIGHT COLUMN: THE BILL OF DUCK RIGHTS -->
+        <div class="col-bill-of-rights">
+          <h2 class="column-heading">The Bill of Duck Rights</h2>
+
+          <p class="amendment-item">
+            <span class="clause-lead">Amendment I: Freedom of Quack.</span> Delegates have the
+            unalienable right to debate any topic, trivial or profound, without censure.
+          </p>
+
+          <p class="amendment-item">
+            <span class="clause-lead">Amendment II: The Right to Keep and Bear Ducks.</span> No
+            member shall seize or displace another delegate's rubber ducks without due debate.
+          </p>
+
+          <p class="amendment-item">
+            <span class="clause-lead">Amendment III: No Double Jeopardy.</span> Once an argument is
+            won and a duck awarded, that specific dispute is settled; it cannot be relitigated for
+            additional ducks.
+          </p>
+
+          <p class="amendment-item">
+            <span class="clause-lead">Amendment IV: The Speedy Fact-Check.</span> Any delegate may
+            call a 60-second recess to produce credible sources. False citations invoke a "Fallacy
+            Foul".
+          </p>
+
+          <p class="amendment-item">
+            <span class="clause-lead">Amendment V: Squeaking Regulations.</span> A newly won duck may
+            be squeaked in victory for no more than fifteen (15) seconds post-verdict.
+          </p>
+
+          <p class="amendment-item">
+            <span class="clause-lead">Amendment VI: The Squeak of Mercy.</span> If a debate becomes
+            hopelessly deadlocked, a third-party delegate may call for a neutral squeak of mercy to
+            dissolve the dispute with no duck awarded.
+          </p>
+
+          <p class="amendment-item">
+            <span class="clause-lead">Amendment VII: No Unreasonable Seizure.</span> Ducks are
+            personal property, borrowing requires formal congressional trade or written wager.
+          </p>
+
+          <p class="amendment-item">
+            <span class="clause-lead">Amendment VIII: Double-or-Nothing Quack.</span> By mutual
+            consent of both parties, an argument may be escalated to a double-or-nothing wager.
+          </p>
+
+          <p class="amendment-item">
+            <span class="clause-lead">Amendment IX: Enumerated Arguments.</span> Rights not herein
+            listed remain with the delegates and their yellow plastic flocks.
+          </p>
+
+          <p class="amendment-item">
+            <span class="clause-lead">Amendment X: The Supreme Court of the Pond.</span> When
+            delegates reach an impasse, a majority vote of non-participating members settles the
+            victor.
+          </p>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           BOTTOM SIGNATURE BANNER & GAVEL-WIELDING DUCKS
+           ==================================================================== -->
+      <footer class="witness-section" aria-label="Delegate Signatures and Witness Banner">
+        <!-- Left Gavel-Wielding Rubber Duck -->
+        <svg class="gavel-duck gavel-duck--left" viewBox="0 0 110 110" aria-hidden="true">
+          <defs>
+            <linearGradient id="gavelDuckGrad" x1="15%" y1="10%" x2="85%" y2="90%">
+              <stop offset="0%" stop-color="#ffe169" />
+              <stop offset="65%" stop-color="#f5c234" />
+              <stop offset="100%" stop-color="#cf9211" />
+            </linearGradient>
+          </defs>
+          <!-- Duck Body -->
+          <ellipse cx="48" cy="76" rx="28" ry="18" fill="url(#gavelDuckGrad)" stroke="#6e4809" stroke-width="2" />
+          <!-- Neck & Head -->
+          <ellipse cx="64" cy="54" rx="12" ry="18" fill="url(#gavelDuckGrad)" stroke="#6e4809" stroke-width="2" />
+          <circle cx="67" cy="34" r="15" fill="url(#gavelDuckGrad)" stroke="#6e4809" stroke-width="2" />
+          <!-- Beak & Eye -->
+          <path d="M 80 32 Q 96 35 81 41 Z" fill="#ee7a28" stroke="#6e3208" stroke-width="1.6" />
+          <circle cx="72" cy="30" r="2.6" fill="#1b222c" />
+          <circle cx="71.2" cy="29.2" r="0.9" fill="#ffffff" />
+          <!-- Gavel Held by Duck -->
+          <line x1="36" y1="68" x2="14" y2="92" stroke="#5a3818" stroke-width="4" stroke-linecap="round" />
+          <rect
+            x="22"
+            y="54"
+            width="22"
+            height="12"
+            rx="2.5"
+            transform="rotate(-38 33 60)"
+            fill="#b57c3b"
+            stroke="#4c2e12"
+            stroke-width="1.8"
+          />
+        </svg>
+
+        <!-- Unsigned Signature Lines for Founding Delegates -->
+        <div class="signature-grid">
+          <div class="sig-slot">
+            <div class="sig-line" aria-label="Signature line for Arthur Fasano"></div>
+            <span class="sig-name">Arthur Fasano</span>
+          </div>
+          <div class="sig-slot">
+            <div class="sig-line" aria-label="Signature line for Himal Shrestha"></div>
+            <span class="sig-name">Himal Shrestha</span>
+          </div>
+          <div class="sig-slot">
+            <div class="sig-line" aria-label="Signature line for Ardy Baugh"></div>
+            <span class="sig-name">Ardy Baugh</span>
+          </div>
+          <div class="sig-slot">
+            <div class="sig-line" aria-label="Signature line for Frank Perez"></div>
+            <span class="sig-name">Frank Perez</span>
+          </div>
+        </div>
+
+        <div class="witness-ribbon">
+          IN WITNESS WHEREOF, WE AFFIX OUR QUACKS • DECEMBER 2026
+        </div>
+
+        <!-- Right Gavel-Wielding Rubber Duck (Mirrored via CSS) -->
+        <svg class="gavel-duck gavel-duck--right" viewBox="0 0 110 110" aria-hidden="true">
+          <ellipse cx="48" cy="76" rx="28" ry="18" fill="url(#gavelDuckGrad)" stroke="#6e4809" stroke-width="2" />
+          <ellipse cx="64" cy="54" rx="12" ry="18" fill="url(#gavelDuckGrad)" stroke="#6e4809" stroke-width="2" />
+          <circle cx="67" cy="34" r="15" fill="url(#gavelDuckGrad)" stroke="#6e4809" stroke-width="2" />
+          <path d="M 80 32 Q 96 35 81 41 Z" fill="#ee7a28" stroke="#6e3208" stroke-width="1.6" />
+          <circle cx="72" cy="30" r="2.6" fill="#1b222c" />
+          <circle cx="71.2" cy="29.2" r="0.9" fill="#ffffff" />
+          <line x1="36" y1="68" x2="14" y2="92" stroke="#5a3818" stroke-width="4" stroke-linecap="round" />
+          <rect
+            x="22"
+            y="54"
+            width="22"
+            height="12"
+            rx="2.5"
+            transform="rotate(-38 33 60)"
+            fill="#b57c3b"
+            stroke="#4c2e12"
+            stroke-width="1.8"
+          />
+        </svg>
+      </footer>
+    </div>
+  </main>
+
+  <script>
+    // Bind print / save-as-PDF trigger safely without inline handlers
+    (function () {
+      const printBtn = document.getElementById("printCharterBtn");
+      if (printBtn) {
+        printBtn.addEventListener("click", function () {
+          try {
+            window.print();
+          } catch (err) {
+            console.error("Unable to open print dialog:", err);
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
